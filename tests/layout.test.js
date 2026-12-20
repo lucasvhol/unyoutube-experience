@@ -36,3 +36,26 @@ test('generated CSS parses in a real stylesheet', () => {
   TF.injectStyle('t', 'a{}');
   assert.equal(window.document.querySelectorAll('#t').length, 1);
 });
+
+test('value rules are empty at defaults and emit CSS otherwise', () => {
+  const { TF } = loadTF();
+  for (const [key, rule] of Object.entries(TF.LAYOUT_VALUE_RULES)) {
+    assert.equal(rule(TF.DEFAULTS[key]), '', `${key} default`);
+  }
+  const css = TF.buildLayoutCss(TF.normalizeSettings({ siteFont: 'arial', uiScale: 90, createButton: 'hidden', relatedSize: 'small' }));
+  assert.match(css, /font-family: Arial/);
+  assert.match(css, /zoom: 0\.9/);
+  assert.match(css, /#buttons > ytd-button-renderer \{ display: none/);
+  assert.match(css, /width: 120px/);
+  assert.match(TF.buildLayoutCss(TF.normalizeSettings({ createButton: 'icon' })), /button-text-content \{ display: none/);
+});
+
+test('enum and range settings are validated', () => {
+  const { TF } = loadTF();
+  const s = TF.normalizeSettings({ siteFont: 'comic-sans', uiScale: 500, relatedSize: 'large', logoTarget: 'nope' });
+  assert.equal(s.siteFont, 'default');
+  assert.equal(s.uiScale, 130);
+  assert.equal(s.relatedSize, 'large');
+  assert.equal(s.logoTarget, 'home');
+  for (const [key, values] of Object.entries(TF.ENUMS)) assert.ok(values.includes(TF.DEFAULTS[key]), key);
+});

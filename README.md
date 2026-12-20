@@ -27,7 +27,18 @@ Seeks go through the player API (`seekTo` / `seekToLiveHead`) inside the stream'
 
 ### Layout options
 
-Hide Shorts, comments, related videos, end-screen cards, ambient-mode glow; square corners and avatars (classic look); compact top bar; videos per row on the home grid; custom progress-bar color. All options are pure CSS applied at `document-start`, so there's no flash of the default layout.
+Open the settings with **Alt+U**. Every option is pure CSS applied at `document-start` (no flash of the default layout) unless marked *JS*.
+
+| Group | Options |
+| --- | --- |
+| Presets | **Modern clean**, **2017 Material-ish**, **2013 Classic-ish**: one click sets the look options below. They approximate an era's look; they are not recreations. What you hide, redirects and live settings are kept. |
+| Hide | Shorts, comments, related videos, end-screen cards, ambient-mode glow, logo Doodles |
+| Look | Square thumbnails/buttons, square player, square avatars, site font (Roboto / Arial), UI scale, videos per row, progress-bar color, classic loading spinner |
+| Top bar | Compact height, shadow, wider search, logo target (Home / Subscriptions / History / Watch later, *JS*), Home → Subscriptions redirect (*JS*), Create button (default / icon / hidden), hide voice search |
+| Sidebar | Hide the collapsed icon sidebar, auto-expand subscriptions (*JS*) |
+| Watch page | Theater mode by default (*JS*), loop by default (*JS*), related thumbnail size, classic red Subscribe button, hide Cast button |
+
+StarTube features that need the V3 client (old player builds, watch4 to watch8 page layouts, Channels3) are out of scope: they replace YouTube's page and player, and that is what breaks live rewind.
 
 ## Development
 
@@ -40,7 +51,7 @@ python build.py --check  # CI: built file is up to date
 npm test                 # node:test + jsdom
 ```
 
-To add a layout option: add a default in `src/core.js` (`TF.DEFAULTS`), a CSS rule in `src/layout.js` (`TF.LAYOUT_RULES`), and a row in `src/settings-panel.js` (`TF.SETTINGS_SCHEMA`). The tests check the three stay in sync.
+To add an option: add a default in `src/core.js` (`TF.DEFAULTS`, plus `TF.ENUMS` / `TF.RANGES` for selects and numbers), its CSS in `src/layout.js` (`TF.LAYOUT_RULES` for booleans, `TF.LAYOUT_VALUE_RULES` otherwise) or behavior in `src/features.js`, and a row in `src/settings-panel.js` (`TF.SETTINGS_SCHEMA`). The tests check the schema and defaults stay in sync and that presets only use valid values.
 
 The DOM is built with `createElement` only: YouTube enforces Trusted Types, so `innerHTML` throws.
 

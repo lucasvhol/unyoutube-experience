@@ -1,11 +1,12 @@
 /* layout.js: builds the layout stylesheet from settings. Pure CSS, applied on top of the current YouTube UI. */
 
+/** Boolean settings -> CSS applied when the setting is true. */
 TF.LAYOUT_RULES = {
   hideShorts: `
     ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts],
     ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
-    ytd-guide-entry-renderer:has(a[title="Shorts"]),
-    ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+    ytd-guide-entry-renderer:has(a[href="/shorts/"]), ytd-guide-entry-renderer:has(a[title="Shorts"]),
+    ytd-mini-guide-entry-renderer:has(a[href="/shorts/"]), ytd-mini-guide-entry-renderer[aria-label="Shorts"],
     ytd-video-renderer:has(a[href^="/shorts/"]),
     grid-shelf-view-model:has(ytm-shorts-lockup-view-model),
     yt-tab-shape[tab-title="Shorts"] { display: none !important; }`,
@@ -14,17 +15,88 @@ TF.LAYOUT_RULES = {
   hideEndCards: `.ytp-ce-element, .ytp-cards-teaser, .ytp-endscreen-content { display: none !important; }`,
   disableAmbientMode: `#cinematics, #cinematics-container { display: none !important; }`,
   squareCorners: `
-    ytd-thumbnail, ytd-thumbnail #thumbnail, yt-image img, .yt-core-image,
-    ytd-player, #ytd-player, .html5-video-player, #movie_player, yt-thumbnail-view-model,
-    .yt-spec-button-shape-next, .ytSpecButtonShapeNextHost, tp-yt-paper-dialog,
-    ytd-rich-item-renderer, #chips yt-chip-cloud-chip-renderer { border-radius: 0 !important; }`,
+    ytd-thumbnail, ytd-thumbnail #thumbnail, yt-image img, .yt-core-image, yt-thumbnail-view-model,
+    .yt-spec-button-shape-next, .ytSpecButtonShapeNextHost, tp-yt-paper-dialog, ytd-searchbox #container,
+    .ytSearchboxComponentInputBox, .ytSearchboxComponentSearchButton, #search-icon-legacy,
+    ytd-rich-item-renderer, #chips yt-chip-cloud-chip-renderer, yt-chip-cloud-chip-renderer #chip-container { border-radius: 0 !important; }`,
+  squarePlayer: `
+    ytd-player, #ytd-player, ytd-player #container, .html5-video-player, #movie_player,
+    #movie_player video { border-radius: 0 !important; }`,
   squareAvatars: `
     #avatar img, yt-img-shadow#avatar, #author-thumbnail img, yt-avatar-shape img,
-    .yt-spec-avatar-shape__image, .yt-spec-avatar-shape { border-radius: 2px !important; }`,
+    .yt-spec-avatar-shape__image, .yt-spec-avatar-shape, .ytSpecAvatarShapeImage { border-radius: 2px !important; }`,
+  hideDoodles: `
+    ytd-topbar-logo-renderer ytd-yoodle-renderer { display: none !important; }
+    ytd-topbar-logo-renderer #logo-icon { display: inline-flex !important; }`,
+  topbarShadow: `
+    #masthead-container.ytd-app, ytd-masthead { box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 1px 4px rgba(0, 0, 0, .08) !important; }`,
+  wideSearch: `
+    ytd-masthead #center, ytd-masthead yt-searchbox, ytd-masthead ytd-searchbox { flex: 1 1 900px !important; max-width: 900px !important; }`,
+  classicSpinner: `
+    .ytp-spinner-container, .ytp-spinner-rotator { display: none !important; }
+    .ytp-spinner::after {
+      content: ''; position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+      border: 4px solid rgba(255, 255, 255, .25); border-top-color: #fff; border-radius: 50%;
+      animation: unyt-spin .8s linear infinite;
+    }
+    @keyframes unyt-spin { to { transform: rotate(360deg); } }`,
   compactMasthead: `
     #masthead-container, ytd-masthead { --ytd-masthead-height: 48px; }
     ytd-masthead #container.ytd-masthead { height: 48px !important; }
     ytd-app { --ytd-toolbar-height: 48px !important; }`,
+  hideCastButton: `.ytp-remote-button { display: none !important; }`,
+  hideVoiceSearch: `#voice-search-button { display: none !important; }`,
+  hideMiniGuide: `
+    ytd-mini-guide-renderer { display: none !important; }
+    ytd-app[mini-guide-visible] ytd-page-manager.ytd-app { margin-left: 0 !important; }`,
+  classicSubscribe: `
+    #subscribe-button .yt-spec-button-shape-next--filled, yt-subscribe-button-view-model .yt-spec-button-shape-next--filled {
+      background: #cc0000 !important; color: #fff !important; border-radius: 2px !important; text-transform: none;
+    }
+    #subscribe-button .yt-spec-button-shape-next--tonal, yt-subscribe-button-view-model .yt-spec-button-shape-next--tonal {
+      border-radius: 2px !important;
+    }`,
+};
+
+/** String/number settings -> CSS. Each returns '' when the setting is at its default. */
+TF.LAYOUT_VALUE_RULES = {
+  siteFont: (v) => {
+    if (v === 'default') return '';
+    const family = v === 'arial' ? 'Arial, Helvetica, sans-serif' : 'Roboto, Arial, sans-serif';
+    return `ytd-app, ytd-app *:not(#movie_player *) { font-family: ${family} !important; }`;
+  },
+  uiScale: (v) => (v === 100 ? '' : `ytd-app { zoom: ${v / 100}; }`),
+  videosPerRow: (v) => (v > 0 ? `
+    ytd-rich-grid-renderer { --ytd-rich-grid-items-per-row: ${v} !important; }
+    ytd-rich-grid-row #contents.ytd-rich-grid-row { display: contents !important; }
+    ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
+      display: grid !important;
+      grid-template-columns: repeat(${v}, minmax(0, 1fr));
+    }
+    ytd-rich-item-renderer[rendered-from-rich-grid] { width: auto !important; margin-inline: 8px !important; }` : ''),
+  accentColor: (v) => (v ? `
+    .ytp-play-progress, .ytp-swatch-background-color, .ytp-scrubber-button,
+    #progress.ytd-thumbnail-overlay-resume-playback-renderer,
+    .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment { background: ${v} !important; }
+    .ytp-volume-slider-handle, .ytp-volume-slider-handle::before { background: ${v} !important; }` : ''),
+  createButton: (v) => {
+    const sel = 'ytd-masthead #end #buttons > ytd-button-renderer';
+    if (v === 'hidden') return `${sel} { display: none !important; }`;
+    if (v === 'icon') {
+      return `${sel} .yt-spec-button-shape-next__button-text-content { display: none !important; }
+      ${sel} .yt-spec-button-shape-next { padding: 0 8px !important; }
+      ${sel} .yt-spec-button-shape-next__icon { margin: 0 !important; }`;
+    }
+    return '';
+  },
+  relatedSize: (v) => {
+    if (v === 'default') return '';
+    const w = v === 'small' ? 120 : 220;
+    return `
+      #secondary ytd-compact-video-renderer ytd-thumbnail, #secondary ytd-compact-video-renderer #thumbnail { width: ${w}px !important; flex: none !important; }
+      #secondary yt-lockup-view-model .yt-lockup-view-model-wiz__content-image,
+      #secondary yt-lockup-view-model .yt-lockup-view-model__content-image { width: ${w}px !important; flex: none !important; }`;
+  },
 };
 
 /** Build the full CSS text for a settings object. Pure function (unit-tested). */
@@ -33,22 +105,9 @@ TF.buildLayoutCss = function buildLayoutCss(s) {
   for (const [key, css] of Object.entries(TF.LAYOUT_RULES)) {
     if (s[key]) parts.push(`/* ${key} */${css}`);
   }
-  if (s.videosPerRow > 0) {
-    parts.push(`/* videosPerRow */
-    ytd-rich-grid-renderer { --ytd-rich-grid-items-per-row: ${s.videosPerRow} !important; }
-    ytd-rich-grid-row #contents.ytd-rich-grid-row { display: contents !important; }
-    ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
-      display: grid !important;
-      grid-template-columns: repeat(${s.videosPerRow}, minmax(0, 1fr));
-    }
-    ytd-rich-item-renderer[rendered-from-rich-grid] { width: auto !important; margin-inline: 8px !important; }`);
-  }
-  if (s.accentColor) {
-    parts.push(`/* accentColor */
-    .ytp-play-progress, .ytp-swatch-background-color, .ytp-scrubber-button,
-    #progress.ytd-thumbnail-overlay-resume-playback-renderer,
-    .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment { background: ${s.accentColor} !important; }
-    .ytp-volume-slider-handle, .ytp-volume-slider-handle::before { background: ${s.accentColor} !important; }`);
+  for (const [key, rule] of Object.entries(TF.LAYOUT_VALUE_RULES)) {
+    const css = rule(s[key]);
+    if (css) parts.push(`/* ${key} */${css}`);
   }
   return parts.join('\n');
 };
