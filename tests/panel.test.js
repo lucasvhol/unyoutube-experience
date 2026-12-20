@@ -149,3 +149,13 @@ test('Alt+U toggles; masthead gear follows its setting', () => {
   TF.saveSettings({ mastheadButton: false });
   assert.equal(window.document.getElementById('unyt-gear'), null);
 });
+
+test('every section tab has an inline SVG icon (no emoji, no assets)', () => {
+  const { TF, $$ } = openPanel();
+  for (const s of TF.schemaSections()) assert.ok(TF.ICONS[s.icon], `${s.section} icon "${s.icon}" missing`);
+  for (const tab of $$('nav [role="tab"]')) {
+    const svg = tab.querySelector('.ico svg');
+    assert.ok(svg && svg.children.length > 0, tab.dataset.tab);
+    assert.equal(tab.querySelector('.ico').textContent, '');
+  }
+});

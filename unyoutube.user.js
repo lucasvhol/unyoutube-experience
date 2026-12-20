@@ -640,14 +640,14 @@ TF.presetSettings = function presetSettings(name, current) {
  */
 
 TF.SETTINGS_SCHEMA = [
-  { section: 'Hide', icon: '\u{1F6AB}' },
+  { section: 'Hide', icon: 'hide' },
   { key: 'hideShorts', label: 'Shorts', desc: 'Shelves, sidebar entry and search results' },
   { key: 'hideComments', label: 'Comments' },
   { key: 'hideRelated', label: 'Related videos sidebar' },
   { key: 'hideEndCards', label: 'End screen and info cards' },
   { key: 'disableAmbientMode', label: 'Ambient mode glow' },
   { key: 'hideDoodles', label: 'Logo Doodles', desc: 'Always show the normal logo' },
-  { section: 'Look', icon: '\u{1F3A8}' },
+  { section: 'Look', icon: 'look' },
   { key: 'squareCorners', label: 'Square thumbnails, buttons and chips' },
   { key: 'squarePlayer', label: 'Square player corners' },
   { key: 'squareAvatars', label: 'Square avatars' },
@@ -656,7 +656,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'videosPerRow', label: 'Videos per row on Home', type: 'range', zeroLabel: 'Auto' },
   { key: 'accentColor', label: 'Progress bar color', type: 'color' },
   { key: 'classicSpinner', label: 'Classic loading spinner' },
-  { section: 'Top bar', icon: '\u{1F51D}' },
+  { section: 'Top bar', icon: 'topbar' },
   { key: 'compactMasthead', label: 'Compact height' },
   { key: 'topbarShadow', label: 'Shadow under the bar' },
   { key: 'wideSearch', label: 'Wider search box' },
@@ -664,24 +664,62 @@ TF.SETTINGS_SCHEMA = [
   { key: 'homeRedirect', label: 'Opening Home goes to', type: 'select', options: [['off', 'Home'], ['subscriptions', 'Subscriptions']] },
   { key: 'createButton', label: 'Create button', type: 'select', options: [['default', 'Default'], ['icon', 'Icon'], ['hidden', 'Hidden']] },
   { key: 'hideVoiceSearch', label: 'Hide voice search' },
-  { section: 'Sidebar', icon: '\u{1F4C2}' },
+  { section: 'Sidebar', icon: 'sidebar' },
   { key: 'hideMiniGuide', label: 'Hide the collapsed icon sidebar' },
   { key: 'expandSubscriptions', label: 'Auto-expand subscriptions' },
-  { section: 'Watch page', icon: '\u25B6\uFE0F' },
+  { section: 'Watch page', icon: 'watch' },
   { key: 'theaterByDefault', label: 'Theater mode by default' },
   { key: 'loopByDefault', label: 'Loop videos by default', desc: 'Not applied to live streams' },
   { key: 'relatedSize', label: 'Related thumbnails', type: 'select', options: [['default', 'Default'], ['small', 'Small'], ['large', 'Large']] },
   { key: 'classicSubscribe', label: 'Classic red Subscribe button' },
   { key: 'hideCastButton', label: 'Hide Cast button' },
-  { section: 'Livestreams', icon: '\u{1F534}' },
+  { section: 'Livestreams', icon: 'live' },
   { key: 'liveDvr', label: 'Rewind controls', desc: 'Alt+\u2190 / Alt+\u2192 skip, Alt+End jumps to live' },
   { key: 'liveSkipSeconds', label: 'Short skip', type: 'range', unit: 's', max: 60 },
   { key: 'liveLongSkipSeconds', label: 'Long skip', type: 'range', unit: 's', step: 5, min: 5, max: 600 },
   { key: 'liveEdgeMarginSeconds', label: 'Snap to live within', type: 'range', unit: 's' },
-  { section: 'Menu', icon: '\u2699\uFE0F' },
+  { section: 'Menu', icon: 'menu' },
   { key: 'panelTheme', label: 'Menu theme', type: 'select', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
   { key: 'mastheadButton', label: 'Gear button in the top bar', desc: 'Alt+U always opens this menu' },
 ];
+
+/**
+ * Section icons: inline SVG drawn on a 24x24 grid with 2px round strokes (no asset files, no icon font).
+ * Each entry is a list of [tag, attributes] children of the <svg>.
+ */
+TF.ICONS = {
+  presets: [['path', { d: 'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z' }],
+    ['path', { d: 'M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z' }]],
+  hide: [['path', { d: 'M3 3l18 18' }],
+    ['path', { d: 'M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 9 6 9 6a16.6 16.6 0 0 1-2.6 3.2' }],
+    ['path', { d: 'M6.5 7.6C4.2 9.2 3 12 3 12s4 6 9 6a8.9 8.9 0 0 0 4.4-1.2' }],
+    ['path', { d: 'M9.9 9.9a3 3 0 0 0 4.2 4.2' }]],
+  look: [['path', { d: 'M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.2 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.8 17 3 12 3z' }],
+    ['circle', { cx: '7.5', cy: '11', r: '1.2' }], ['circle', { cx: '10.5', cy: '7', r: '1.2' }], ['circle', { cx: '15.5', cy: '7.5', r: '1.2' }]],
+  topbar: [['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }], ['path', { d: 'M3 9h18' }]],
+  sidebar: [['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }], ['path', { d: 'M9 4v16' }]],
+  watch: [['rect', { x: '2', y: '5', width: '20', height: '14', rx: '3' }], ['path', { d: 'M10 9.2v5.6l4.6-2.8z' }]],
+  live: [['circle', { cx: '12', cy: '12', r: '2' }],
+    ['path', { d: 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8' }]],
+  menu: [['path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }],
+    ['circle', { cx: '15', cy: '6', r: '2' }], ['circle', { cx: '9', cy: '12', r: '2' }], ['circle', { cx: '17', cy: '18', r: '2' }]],
+  close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
+};
+
+/** Build an inline SVG icon from TF.ICONS. */
+TF.icon = function icon(name, size = 20) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const attrs = { viewBox: '0 0 24 24', width: String(size), height: String(size), fill: 'none', stroke: 'currentColor',
+    'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' };
+  for (const [k, v] of Object.entries(attrs)) svg.setAttribute(k, v);
+  for (const [tag, a] of TF.ICONS[name] || []) {
+    const child = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(a)) child.setAttribute(k, v);
+    svg.append(child);
+  }
+  return svg;
+};
 
 /** Schema grouped as [{ section, icon, fields: [...] }]. */
 TF.schemaSections = function schemaSections() {
@@ -741,7 +779,9 @@ TF.PANEL_CSS = `
   }
   nav button:hover { background: var(--bg3); }
   nav button[aria-selected="true"] { background: var(--bg3); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
-  nav .ico { width: 20px; text-align: center; }
+  nav .ico { width: 20px; height: 20px; display: grid; place-items: center; color: var(--fg2); flex: none; }
+  nav button[aria-selected="true"] .ico { color: var(--accent); }
+  svg { display: block; }
   main { overflow-y: auto; padding: 8px 24px 24px; }
   h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); margin: 18px 0 6px; }
   .row {
@@ -834,7 +874,7 @@ TF.panel = {
       TF.el('header', {}, [
         TF.el('h1', { id: 'unyt-title' }, ['UnYouTube', TF.el('small', { text: 'settings' })]),
         search,
-        TF.el('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', text: '\u2715', onclick: () => this.close() }),
+        TF.el('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => this.close() }, [TF.icon('close', 18)]),
       ]),
       TF.el('nav', { role: 'tablist', 'aria-label': 'Sections', 'aria-orientation': 'vertical', onkeydown: (e) => this.onNavKey(e) }),
       TF.el('main', { role: 'tabpanel', tabindex: '-1' }),
@@ -856,7 +896,7 @@ TF.panel = {
   tabs() { return ['Presets', ...TF.schemaSections().map((s) => s.section)]; },
 
   iconFor(tab) {
-    if (tab === 'Presets') return '\u2728';
+    if (tab === 'Presets') return 'presets';
     const s = TF.schemaSections().find((x) => x.section === tab);
     return s ? s.icon : '';
   },
@@ -871,7 +911,7 @@ TF.panel = {
         role: 'tab', 'aria-selected': String(selected), 'data-tab': tab,
         tabindex: selected || (searching && tab === 'Presets') ? '0' : '-1',
         onclick: () => { this.tab = tab; this.clearSearch(); this.renderNav(); this.renderMain(); },
-      }, [TF.el('span', { class: 'ico', 'aria-hidden': 'true', text: this.iconFor(tab) }), tab]));
+      }, [TF.el('span', { class: 'ico', 'aria-hidden': 'true' }, [TF.icon(this.iconFor(tab))]), tab]));
     }
   },
 
