@@ -1,15 +1,17 @@
 // ==UserScript==
 // @name         UnYouTube Experience
 // @namespace    https://github.com/lucasvhol/unyoutube-experience
-// @version      0.4.0
+// @version      0.4.1
 // @description  Customizable YouTube layout on top of the native player, with full livestream rewind (DVR) controls.
 // @author       lucasvhol
 // @license      MIT
+// @icon         data:image/png;base64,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
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @run-at       document-start
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_addValueChangeListener
 // @grant        GM_registerMenuCommand
 // @grant        unsafeWindow
 // @noframes
@@ -17,7 +19,7 @@
 
 (function () {
 'use strict';
-const TF = {};
+const TF = { ICON_URL: "data:image/png;base64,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" };
 
 /* core.js: settings store, DOM helpers, navigation hooks. */
 
@@ -131,15 +133,44 @@ TF.storage = {
 TF.settings = TF.normalizeSettings(TF.storage.get());
 TF.listeners = new Set();
 
-TF.saveSettings = function saveSettings(patch) {
-  TF.settings = TF.normalizeSettings({ ...TF.settings, ...patch });
-  TF.storage.set(TF.settings);
+TF.emitSettings = function emitSettings() {
   for (const fn of TF.listeners) {
     try { fn(TF.settings); } catch (e) { console.error('[UnYouTube]', e); }
   }
 };
 
+TF.saveSettings = function saveSettings(patch) {
+  TF.settings = TF.normalizeSettings({ ...TF.settings, ...patch });
+  TF.storage.set(TF.settings);
+  TF.emitSettings();
+};
+
 TF.onSettings = (fn) => TF.listeners.add(fn);
+
+/**
+ * Re-read settings from storage and notify listeners if they changed. Each tab reads storage once at load,
+ * so without this a tab left open (or restored from the back/forward cache) keeps stale settings, and
+ * saving from it would overwrite what another tab saved. Returns true when something changed.
+ */
+TF.reloadSettings = function reloadSettings(raw = TF.storage.get()) {
+  const next = TF.normalizeSettings(raw);
+  if (JSON.stringify(next) === JSON.stringify(TF.settings)) return false;
+  TF.settings = next;
+  TF.emitSettings();
+  return true;
+};
+
+/** Keep TF.settings in sync with changes made in other tabs. */
+TF.watchStorage = function watchStorage() {
+  try {
+    if (typeof GM_addValueChangeListener === 'function') {
+      GM_addValueChangeListener(TF.STORAGE_KEY, (_key, _old, value, remote) => { if (remote) TF.reloadSettings(value); });
+    }
+  } catch (_) { /* manager without change listeners; the events below still cover it */ }
+  window.addEventListener('storage', (e) => { if (e.key === TF.STORAGE_KEY) TF.reloadSettings(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) TF.reloadSettings(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') TF.reloadSettings(); });
+};
 
 /**
  * Element builder. YouTube enforces Trusted Types, so never assign innerHTML;
@@ -171,15 +202,36 @@ TF.onNavigate = function onNavigate(fn) {
   else run();
 };
 
-/** Create or update a <style id=...> element. Works before <head> exists (document-start). */
+/**
+ * Create or update a <style id=...> element. Works before <head> exists (document-start).
+ * At document-start some managers/browsers run us before <html> exists; the element is then attached
+ * as soon as the root appears, instead of throwing and leaving the page unstyled until a reload.
+ */
 TF.injectStyle = function injectStyle(id, css) {
-  let style = document.getElementById(id);
-  if (!style) {
-    style = TF.el('style', { id });
-    (document.head || document.documentElement).append(style);
-  }
+  let style = document.getElementById(id) || TF.pendingStyles.get(id);
+  if (!style) style = TF.el('style', { id });
   style.textContent = css;
+  if (!style.isConnected) TF.attachStyle(style);
   return style;
+};
+
+TF.pendingStyles = new Map();
+
+TF.attachStyle = function attachStyle(style) {
+  const parent = document.head || document.documentElement;
+  if (parent) {
+    TF.pendingStyles.delete(style.id);
+    parent.append(style);
+    return;
+  }
+  if (TF.pendingStyles.has(style.id)) return;
+  TF.pendingStyles.set(style.id, style);
+  const obs = new MutationObserver(() => {
+    if (!document.documentElement) return;
+    obs.disconnect();
+    for (const s of TF.pendingStyles.values()) TF.attachStyle(s);
+  });
+  obs.observe(document, { childList: true });
 };
 
 /* layout.js: builds the layout stylesheet from settings. Pure CSS, applied on top of the current YouTube UI. */
@@ -818,6 +870,7 @@ TF.PANEL_CSS = `
     grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px;
     border-bottom: 1px solid var(--line);
   }
+  .logo { width: 28px; height: 28px; flex: none; margin-right: -4px; user-select: none; }
   h1 { font-size: 17px; font-weight: 600; margin: 0; white-space: nowrap; }
   h1 small { font-weight: 400; color: var(--fg2); font-size: 12px; margin-left: 6px; }
   .search {
@@ -930,6 +983,7 @@ TF.panel = {
       'data-theme': TF.panelThemeFor(TF.settings.panelTheme),
     }, [
       TF.el('header', {}, [
+        TF.ICON_URL ? TF.el('img', { class: 'logo', src: TF.ICON_URL, alt: '', width: '28', height: '28', draggable: 'false' }) : null,
         TF.el('h1', { id: 'unyt-title' }, ['UnYouTube', TF.el('small', { text: 'settings' })]),
         search,
         TF.el('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => this.close() }, [TF.icon('close', 18)]),
@@ -1179,11 +1233,20 @@ TF.panel = {
 /* main.js: entry point. */
 
 TF.main = function main() {
-  TF.applyLayout(); // document-start: apply CSS before first paint to avoid a flash of the default layout
-  TF.onSettings(() => TF.applyLayout());
-  TF.features.init();
-  TF.liveDvr.init();
-  TF.panel.init();
+  // Each step is isolated: one failing module must not leave the rest of the page unconfigured.
+  const steps = [
+    () => TF.applyLayout(), // document-start: apply CSS before first paint to avoid a flash of the default layout
+    () => TF.onSettings(() => TF.applyLayout()),
+    // YouTube can drop or re-parent nodes in <head> while booting; re-apply (idempotent) after each navigation.
+    () => TF.onNavigate(() => TF.applyLayout()),
+    () => TF.watchStorage(),
+    () => TF.features.init(),
+    () => TF.liveDvr.init(),
+    () => TF.panel.init(),
+  ];
+  for (const step of steps) {
+    try { step(); } catch (e) { console.error('[UnYouTube]', e); }
+  }
 };
 
 if (!TF.TEST) TF.main();

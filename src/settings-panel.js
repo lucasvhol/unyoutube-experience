@@ -129,6 +129,7 @@ TF.PANEL_CSS = `
     grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px;
     border-bottom: 1px solid var(--line);
   }
+  .logo { width: 28px; height: 28px; flex: none; margin-right: -4px; user-select: none; }
   h1 { font-size: 17px; font-weight: 600; margin: 0; white-space: nowrap; }
   h1 small { font-weight: 400; color: var(--fg2); font-size: 12px; margin-left: 6px; }
   .search {
@@ -241,6 +242,7 @@ TF.panel = {
       'data-theme': TF.panelThemeFor(TF.settings.panelTheme),
     }, [
       TF.el('header', {}, [
+        TF.ICON_URL ? TF.el('img', { class: 'logo', src: TF.ICON_URL, alt: '', width: '28', height: '28', draggable: 'false' }) : null,
         TF.el('h1', { id: 'unyt-title' }, ['UnYouTube', TF.el('small', { text: 'settings' })]),
         search,
         TF.el('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => this.close() }, [TF.icon('close', 18)]),

@@ -159,3 +159,13 @@ test('every section tab has an inline SVG icon (no emoji, no assets)', () => {
     assert.equal(tab.querySelector('.ico').textContent, '');
   }
 });
+
+test('header shows the extension icon when the build embeds one', () => {
+  const ctx = loadTF();
+  assert.equal(openPanel().$('header img.logo'), null, 'no icon in unbuilt sources');
+  ctx.TF.ICON_URL = 'data:image/png;base64,AAAA';
+  ctx.TF.panel.open();
+  const img = ctx.TF.panel.root.querySelector('header img.logo');
+  assert.equal(img.getAttribute('src'), 'data:image/png;base64,AAAA');
+  assert.equal(img.getAttribute('alt'), '');
+});

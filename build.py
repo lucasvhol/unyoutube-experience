@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import sys
 from pathlib import Path
@@ -15,15 +16,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 OUT = ROOT / "unyoutube.user.js"
+# Small copy of assets/icon.png, embedded as a data URI: used for @icon and the settings dialog header.
+ICON = ROOT / "assets" / "icon-64.png"
 # Order matters: later modules use helpers defined by earlier ones.
 MODULES = ("core.js", "layout.js", "live-dvr.js", "features.js", "presets.js", "settings-panel.js", "main.js")
 
 
+def icon_data_uri() -> str:
+    return "data:image/png;base64," + base64.b64encode(ICON.read_bytes()).decode("ascii")
+
+
 def build() -> str:
     version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
-    header = (SRC / "header.js").read_text(encoding="utf-8").replace("{{VERSION}}", version)
+    icon = icon_data_uri()
+    header = (SRC / "header.js").read_text(encoding="utf-8").replace("{{VERSION}}", version).replace("{{ICON}}", icon)
     body = "\n".join((SRC / name).read_text(encoding="utf-8") for name in MODULES)
-    return f"{header}\n(function () {{\n'use strict';\nconst TF = {{}};\n\n{body}\n}})();\n"
+    return f"{header}\n(function () {{\n'use strict';\nconst TF = {{ ICON_URL: {json.dumps(icon)} }};\n\n{body}\n}})();\n"
 
 
 def main() -> int:
