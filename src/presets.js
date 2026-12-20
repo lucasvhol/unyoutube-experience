@@ -3,7 +3,7 @@
 /** Settings a preset never touches: what content you hide and how live rewind behaves are personal choices. */
 TF.PRESET_KEEP = Object.freeze(['hideShorts', 'hideComments', 'hideRelated', 'liveDvr', 'liveSkipSeconds',
   'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'homeRedirect', 'logoTarget', 'loopByDefault', 'theaterByDefault',
-  'panelTheme', 'mastheadButton']);
+  'panelTheme', 'mastheadButton', 'hideSearchRecs', 'shortsToWatch', 'preventIdle']);
 
 TF.PRESETS = Object.freeze({
   modern: {
@@ -26,7 +26,7 @@ TF.PRESETS = Object.freeze({
     settings: {
       hideEndCards: true, disableAmbientMode: true, squareCorners: true, squarePlayer: true, squareAvatars: true,
       siteFont: 'arial', topbarShadow: true, hideDoodles: true, classicSubscribe: true, createButton: 'hidden',
-      hideMiniGuide: true, compactMasthead: true, relatedSize: 'small', classicSpinner: true, hideVoiceSearch: true,
+      hideMiniGuide: true, compactMasthead: true, relatedSize: 'small', classicSpinner: true, hideVoiceSearch: true, reduceAnimations: true,
       accentColor: '#cc181e', uiScale: 90, videosPerRow: 5,
     },
   },

@@ -9,6 +9,8 @@ TF.LOGO_TARGETS = Object.freeze({
 
 /** Where should a page load be redirected? Returns a path or null. Pure function (unit-tested). */
 TF.redirectFor = function redirectFor(pathname, search, s) {
+  const short = s.shortsToWatch && pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/);
+  if (short) return `/watch?v=${short[1]}`;
   if (s.homeRedirect === 'subscriptions' && pathname === '/' && !search) return '/feed/subscriptions';
   return null;
 };
@@ -33,6 +35,43 @@ TF.features = {
     e.preventDefault();
     e.stopImmediatePropagation();
     location.assign(target);
+  },
+
+  /** Open Shorts links straight in the normal player instead of loading the Shorts page first. */
+  onShortsClick(e) {
+    if (!TF.settings.shortsToWatch || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = e.target instanceof Element && e.target.closest('a[href^="/shorts/"]');
+    if (!a) return;
+    const target = TF.redirectFor(new URL(a.href, location.href).pathname, '', TF.settings);
+    if (!target) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    location.assign(target);
+  },
+
+  /** Last real user input; the idle guard never clicks a dialog the user just opened. */
+  lastInput: 0,
+
+  /**
+   * Stop the "Video paused. Continue watching?" prompt: keep YouTube's last-activity timestamp (_lact) fresh,
+   * and if the prompt still shows while the video is paused, confirm it and resume.
+   */
+  idleTick() {
+    if (!TF.settings.preventIdle || !/^\/watch/.test(location.pathname)) return;
+    try {
+      const w = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+      if (typeof w._lact === 'number') w._lact = Date.now();
+    } catch (_) { /* no page access */ }
+    if (Date.now() - this.lastInput < 5000) return;
+    const video = TF.getVideo();
+    const dialog = document.querySelector('ytd-popup-container tp-yt-paper-dialog:not([aria-hidden="true"]) yt-confirm-dialog-renderer');
+    const shell = dialog && dialog.closest('tp-yt-paper-dialog');
+    if (!video || !video.paused || !shell || shell.style.display === 'none' || shell.hidden) return;
+    const confirm = dialog.querySelector('#confirm-button button') || dialog.querySelector('#confirm-button');
+    if (!confirm) return;
+    confirm.click();
+    const played = video.play();
+    if (played && typeof played.catch === 'function') played.catch(() => {});
   },
 
   /** Keep the logo's href in sync so middle-click / open-in-new-tab also go to the chosen page. */
@@ -75,6 +114,9 @@ TF.features = {
   init() {
     if (this.redirect()) return;
     document.addEventListener('click', (e) => this.onClick(e), true);
+    document.addEventListener('click', (e) => this.onShortsClick(e), true);
+    for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { this.lastInput = Date.now(); }, true);
+    setInterval(() => this.idleTick(), 10000);
     TF.onNavigate(() => { if (this.redirect()) return; this.syncLogoHref(); this.onVideo(); this.expandSubscriptions(); });
     document.addEventListener('loadedmetadata', () => this.onVideo(), true);
     // The guide is rendered lazily when first opened.

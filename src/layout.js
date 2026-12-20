@@ -11,6 +11,9 @@ TF.LAYOUT_RULES = {
     grid-shelf-view-model:has(ytm-shorts-lockup-view-model),
     yt-tab-shape[tab-title="Shorts"] { display: none !important; }`,
   hideComments: `ytd-comments#comments { display: none !important; }`,
+  hideSearchRecs: `
+    ytd-search ytd-shelf-renderer, ytd-search ytd-horizontal-card-list-renderer,
+    ytd-search ytd-reel-shelf-renderer, ytd-search grid-shelf-view-model { display: none !important; }`,
   hideRelated: `#secondary #related, ytd-watch-next-secondary-results-renderer { display: none !important; }`,
   hideEndCards: `.ytp-ce-element, .ytp-cards-teaser, .ytp-endscreen-content { display: none !important; }`,
   disableAmbientMode: `#cinematics, #cinematics-container { display: none !important; }`,
@@ -40,6 +43,11 @@ TF.LAYOUT_RULES = {
       animation: unyt-spin .8s linear infinite;
     }
     @keyframes unyt-spin { to { transform: rotate(360deg); } }`,
+  reduceAnimations: `
+    ytd-app *:not(#movie_player *), ytd-app *:not(#movie_player *)::before, ytd-app *:not(#movie_player *)::after {
+      transition-duration: 0s !important; transition-delay: 0s !important;
+      animation-duration: 0s !important; animation-delay: 0s !important;
+    }`,
   compactMasthead: `
     #masthead-container, ytd-masthead { --ytd-masthead-height: 48px; }
     ytd-masthead #container.ytd-masthead { height: 48px !important; }

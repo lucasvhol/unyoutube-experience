@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         UnYouTube Experience
 // @namespace    https://github.com/lucasvhol/unyoutube-experience
-// @version      0.3.0
+// @version      0.4.0
 // @description  Customizable YouTube layout on top of the native player, with full livestream rewind (DVR) controls.
 // @author       lucasvhol
 // @license      MIT
@@ -34,10 +34,12 @@ TF.DEFAULTS = Object.freeze({
   siteFont: 'default', // TF.ENUMS.siteFont
   uiScale: 100, // percent, 80-130
   hideDoodles: false,
+  hideSearchRecs: false,
   topbarShadow: false,
   wideSearch: false,
   accentColor: '', // '' = YouTube red
   classicSpinner: false,
+  reduceAnimations: false,
   // Top bar
   compactMasthead: false,
   logoTarget: 'home', // TF.ENUMS.logoTarget
@@ -52,6 +54,8 @@ TF.DEFAULTS = Object.freeze({
   videosPerRow: 0, // 0 = YouTube default
   // Watch page
   loopByDefault: false,
+  shortsToWatch: false,
+  preventIdle: false,
   theaterByDefault: false,
   relatedSize: 'default', // TF.ENUMS.relatedSize
   classicSubscribe: false,
@@ -191,6 +195,9 @@ TF.LAYOUT_RULES = {
     grid-shelf-view-model:has(ytm-shorts-lockup-view-model),
     yt-tab-shape[tab-title="Shorts"] { display: none !important; }`,
   hideComments: `ytd-comments#comments { display: none !important; }`,
+  hideSearchRecs: `
+    ytd-search ytd-shelf-renderer, ytd-search ytd-horizontal-card-list-renderer,
+    ytd-search ytd-reel-shelf-renderer, ytd-search grid-shelf-view-model { display: none !important; }`,
   hideRelated: `#secondary #related, ytd-watch-next-secondary-results-renderer { display: none !important; }`,
   hideEndCards: `.ytp-ce-element, .ytp-cards-teaser, .ytp-endscreen-content { display: none !important; }`,
   disableAmbientMode: `#cinematics, #cinematics-container { display: none !important; }`,
@@ -220,6 +227,11 @@ TF.LAYOUT_RULES = {
       animation: unyt-spin .8s linear infinite;
     }
     @keyframes unyt-spin { to { transform: rotate(360deg); } }`,
+  reduceAnimations: `
+    ytd-app *:not(#movie_player *), ytd-app *:not(#movie_player *)::before, ytd-app *:not(#movie_player *)::after {
+      transition-duration: 0s !important; transition-delay: 0s !important;
+      animation-duration: 0s !important; animation-delay: 0s !important;
+    }`,
   compactMasthead: `
     #masthead-container, ytd-masthead { --ytd-masthead-height: 48px; }
     ytd-masthead #container.ytd-masthead { height: 48px !important; }
@@ -507,6 +519,8 @@ TF.LOGO_TARGETS = Object.freeze({
 
 /** Where should a page load be redirected? Returns a path or null. Pure function (unit-tested). */
 TF.redirectFor = function redirectFor(pathname, search, s) {
+  const short = s.shortsToWatch && pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/);
+  if (short) return `/watch?v=${short[1]}`;
   if (s.homeRedirect === 'subscriptions' && pathname === '/' && !search) return '/feed/subscriptions';
   return null;
 };
@@ -531,6 +545,43 @@ TF.features = {
     e.preventDefault();
     e.stopImmediatePropagation();
     location.assign(target);
+  },
+
+  /** Open Shorts links straight in the normal player instead of loading the Shorts page first. */
+  onShortsClick(e) {
+    if (!TF.settings.shortsToWatch || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = e.target instanceof Element && e.target.closest('a[href^="/shorts/"]');
+    if (!a) return;
+    const target = TF.redirectFor(new URL(a.href, location.href).pathname, '', TF.settings);
+    if (!target) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    location.assign(target);
+  },
+
+  /** Last real user input; the idle guard never clicks a dialog the user just opened. */
+  lastInput: 0,
+
+  /**
+   * Stop the "Video paused. Continue watching?" prompt: keep YouTube's last-activity timestamp (_lact) fresh,
+   * and if the prompt still shows while the video is paused, confirm it and resume.
+   */
+  idleTick() {
+    if (!TF.settings.preventIdle || !/^\/watch/.test(location.pathname)) return;
+    try {
+      const w = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+      if (typeof w._lact === 'number') w._lact = Date.now();
+    } catch (_) { /* no page access */ }
+    if (Date.now() - this.lastInput < 5000) return;
+    const video = TF.getVideo();
+    const dialog = document.querySelector('ytd-popup-container tp-yt-paper-dialog:not([aria-hidden="true"]) yt-confirm-dialog-renderer');
+    const shell = dialog && dialog.closest('tp-yt-paper-dialog');
+    if (!video || !video.paused || !shell || shell.style.display === 'none' || shell.hidden) return;
+    const confirm = dialog.querySelector('#confirm-button button') || dialog.querySelector('#confirm-button');
+    if (!confirm) return;
+    confirm.click();
+    const played = video.play();
+    if (played && typeof played.catch === 'function') played.catch(() => {});
   },
 
   /** Keep the logo's href in sync so middle-click / open-in-new-tab also go to the chosen page. */
@@ -573,6 +624,9 @@ TF.features = {
   init() {
     if (this.redirect()) return;
     document.addEventListener('click', (e) => this.onClick(e), true);
+    document.addEventListener('click', (e) => this.onShortsClick(e), true);
+    for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { this.lastInput = Date.now(); }, true);
+    setInterval(() => this.idleTick(), 10000);
     TF.onNavigate(() => { if (this.redirect()) return; this.syncLogoHref(); this.onVideo(); this.expandSubscriptions(); });
     document.addEventListener('loadedmetadata', () => this.onVideo(), true);
     // The guide is rendered lazily when first opened.
@@ -586,7 +640,7 @@ TF.features = {
 /** Settings a preset never touches: what content you hide and how live rewind behaves are personal choices. */
 TF.PRESET_KEEP = Object.freeze(['hideShorts', 'hideComments', 'hideRelated', 'liveDvr', 'liveSkipSeconds',
   'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'homeRedirect', 'logoTarget', 'loopByDefault', 'theaterByDefault',
-  'panelTheme', 'mastheadButton']);
+  'panelTheme', 'mastheadButton', 'hideSearchRecs', 'shortsToWatch', 'preventIdle']);
 
 TF.PRESETS = Object.freeze({
   modern: {
@@ -609,7 +663,7 @@ TF.PRESETS = Object.freeze({
     settings: {
       hideEndCards: true, disableAmbientMode: true, squareCorners: true, squarePlayer: true, squareAvatars: true,
       siteFont: 'arial', topbarShadow: true, hideDoodles: true, classicSubscribe: true, createButton: 'hidden',
-      hideMiniGuide: true, compactMasthead: true, relatedSize: 'small', classicSpinner: true, hideVoiceSearch: true,
+      hideMiniGuide: true, compactMasthead: true, relatedSize: 'small', classicSpinner: true, hideVoiceSearch: true, reduceAnimations: true,
       accentColor: '#cc181e', uiScale: 90, videosPerRow: 5,
     },
   },
@@ -647,6 +701,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'hideEndCards', label: 'End screen and info cards' },
   { key: 'disableAmbientMode', label: 'Ambient mode glow' },
   { key: 'hideDoodles', label: 'Logo Doodles', desc: 'Always show the normal logo' },
+  { key: 'hideSearchRecs', label: 'Recommendations in search results', desc: '"People also watched", "For you" and similar rows' },
   { section: 'Look', icon: 'look' },
   { key: 'squareCorners', label: 'Square thumbnails, buttons and chips' },
   { key: 'squarePlayer', label: 'Square player corners' },
@@ -656,6 +711,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'videosPerRow', label: 'Videos per row on Home', type: 'range', zeroLabel: 'Auto' },
   { key: 'accentColor', label: 'Progress bar color', type: 'color' },
   { key: 'classicSpinner', label: 'Classic loading spinner' },
+  { key: 'reduceAnimations', label: 'Reduce animations', desc: 'Menus and pages switch instantly; the player is untouched' },
   { section: 'Top bar', icon: 'topbar' },
   { key: 'compactMasthead', label: 'Compact height' },
   { key: 'topbarShadow', label: 'Shadow under the bar' },
@@ -670,6 +726,8 @@ TF.SETTINGS_SCHEMA = [
   { section: 'Watch page', icon: 'watch' },
   { key: 'theaterByDefault', label: 'Theater mode by default' },
   { key: 'loopByDefault', label: 'Loop videos by default', desc: 'Not applied to live streams' },
+  { key: 'shortsToWatch', label: 'Open Shorts in the normal player' },
+  { key: 'preventIdle', label: 'Skip "Continue watching?" pauses' },
   { key: 'relatedSize', label: 'Related thumbnails', type: 'select', options: [['default', 'Default'], ['small', 'Small'], ['large', 'Large']] },
   { key: 'classicSubscribe', label: 'Classic red Subscribe button' },
   { key: 'hideCastButton', label: 'Hide Cast button' },

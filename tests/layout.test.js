@@ -59,3 +59,10 @@ test('enum and range settings are validated', () => {
   assert.equal(s.logoTarget, 'home');
   for (const [key, values] of Object.entries(TF.ENUMS)) assert.ok(values.includes(TF.DEFAULTS[key]), key);
 });
+
+test('reduceAnimations never touches the player', () => {
+  const { TF } = loadTF();
+  const css = TF.buildLayoutCss(TF.normalizeSettings({ reduceAnimations: true, hideEndCards: false, disableAmbientMode: false }));
+  assert.match(css, /animation-duration: 0s/);
+  assert.match(css, /:not\(#movie_player \*\)/);
+});

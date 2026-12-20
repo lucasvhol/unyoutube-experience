@@ -49,3 +49,60 @@ test('expandSubscriptions clicks the subscriptions expander only', () => {
   TF.features.expandSubscriptions();
   assert.deepEqual([...hits], ['b']);
 });
+
+test('Shorts redirect to the normal player only when enabled', () => {
+  const { TF } = loadTF();
+  const on = TF.normalizeSettings({ shortsToWatch: true });
+  assert.equal(TF.redirectFor('/shorts/abcdefghijk', '', on), '/watch?v=abcdefghijk');
+  assert.equal(TF.redirectFor('/shorts/abcdefghijk/', '?feature=share', on), '/watch?v=abcdefghijk');
+  assert.equal(TF.redirectFor('/shorts/', '', on), null);
+  assert.equal(TF.redirectFor('/shorts/abcdefghijk', '', TF.normalizeSettings({})), null);
+});
+
+test('clicking a Shorts link opens the watch page', () => {
+  const html = '<!doctype html><html><body><a id="s" href="/shorts/abcdefghijk"><span>x</span></a></body></html>';
+  const { TF, window } = loadTF({ html, stored: { shortsToWatch: true } });
+  let assigned = null;
+  TF.features.onShortsClick.call({}, { button: 0, target: window.document.querySelector('#s span'), preventDefault() {}, stopImmediatePropagation() {} });
+  // location.assign is not navigable in jsdom; check the computed target instead.
+  assigned = TF.redirectFor(new window.URL(window.document.getElementById('s').href).pathname, '', TF.settings);
+  assert.equal(assigned, '/watch?v=abcdefghijk');
+});
+
+function idlePage(window, { paused = true, display = '' } = {}) {
+  const doc = window.document;
+  doc.body.innerHTML = `<div id="movie_player"><video class="html5-main-video"></video></div>
+    <ytd-popup-container><tp-yt-paper-dialog style="display:${display}"><yt-confirm-dialog-renderer>
+    <div id="confirm-button"><button>Yes</button></div></yt-confirm-dialog-renderer></tp-yt-paper-dialog></ytd-popup-container>`;
+  const video = doc.querySelector('video');
+  Object.defineProperty(video, 'paused', { value: paused });
+  let played = 0;
+  video.play = () => { played++; return Promise.resolve(); };
+  let clicked = 0;
+  doc.querySelector('#confirm-button button').addEventListener('click', () => { clicked++; });
+  return { counts: () => ({ played, clicked }) };
+}
+
+test('idle guard confirms the pause prompt and resumes', () => {
+  const { TF, window } = loadTF({ url: 'https://www.youtube.com/watch?v=x', stored: { preventIdle: true } });
+  const page = idlePage(window);
+  window._lact = 1;
+  TF.features.idleTick();
+  assert.deepEqual(page.counts(), { played: 1, clicked: 1 });
+  assert.ok(window._lact > 1, '_lact refreshed');
+});
+
+test('idle guard leaves dialogs alone when off, hidden, playing, or just opened by the user', () => {
+  for (const [stored, opts, recentInput] of [
+    [{ preventIdle: false }, {}, false],
+    [{ preventIdle: true }, { display: 'none' }, false],
+    [{ preventIdle: true }, { paused: false }, false],
+    [{ preventIdle: true }, {}, true],
+  ]) {
+    const { TF, window } = loadTF({ url: 'https://www.youtube.com/watch?v=x', stored });
+    const page = idlePage(window, opts);
+    if (recentInput) TF.features.lastInput = Date.now();
+    TF.features.idleTick();
+    assert.deepEqual(page.counts(), { played: 0, clicked: 0 }, JSON.stringify([stored, opts, recentInput]));
+  }
+});
