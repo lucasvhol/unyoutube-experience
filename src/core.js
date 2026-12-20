@@ -1,0 +1,112 @@
+/* core.js: settings store, DOM helpers, navigation hooks. */
+
+TF.DEFAULTS = Object.freeze({
+  // Layout
+  hideShorts: false,
+  hideComments: false,
+  hideRelated: false,
+  hideEndCards: true,
+  disableAmbientMode: true,
+  squareCorners: false,
+  squareAvatars: false,
+  compactMasthead: false,
+  videosPerRow: 0, // 0 = YouTube default
+  accentColor: '', // '' = YouTube red
+  // Live DVR
+  liveDvr: true,
+  liveSkipSeconds: 10,
+  liveLongSkipSeconds: 60,
+  liveEdgeMarginSeconds: 3,
+});
+
+TF.STORAGE_KEY = 'unyoutube.settings';
+
+/** Coerce a raw stored object into a valid settings object (unknown keys dropped, bad types reset). */
+TF.normalizeSettings = function normalizeSettings(raw) {
+  const out = {};
+  const src = raw && typeof raw === 'object' ? raw : {};
+  for (const [key, def] of Object.entries(TF.DEFAULTS)) {
+    const val = src[key];
+    if (typeof def === 'boolean') out[key] = typeof val === 'boolean' ? val : def;
+    else if (typeof def === 'number') {
+      const n = Number(val);
+      out[key] = Number.isFinite(n) && n >= 0 ? Math.round(n) : def;
+    } else if (key === 'accentColor') {
+      out[key] = typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val) ? val.toLowerCase() : def;
+    } else out[key] = typeof val === typeof def ? val : def;
+  }
+  out.videosPerRow = Math.min(out.videosPerRow, 8);
+  out.liveSkipSeconds = Math.max(1, Math.min(out.liveSkipSeconds, 600));
+  out.liveLongSkipSeconds = Math.max(1, Math.min(out.liveLongSkipSeconds, 3600));
+  out.liveEdgeMarginSeconds = Math.min(out.liveEdgeMarginSeconds, 30);
+  return out;
+};
+
+TF.storage = {
+  get() {
+    try {
+      if (typeof GM_getValue === 'function') return GM_getValue(TF.STORAGE_KEY, null);
+    } catch (_) { /* fall through */ }
+    try { return JSON.parse(localStorage.getItem(TF.STORAGE_KEY)); } catch (_) { return null; }
+  },
+  set(value) {
+    try {
+      if (typeof GM_setValue === 'function') return GM_setValue(TF.STORAGE_KEY, value);
+    } catch (_) { /* fall through */ }
+    try { localStorage.setItem(TF.STORAGE_KEY, JSON.stringify(value)); } catch (_) { /* quota/private mode */ }
+  },
+};
+
+TF.settings = TF.normalizeSettings(TF.storage.get());
+TF.listeners = new Set();
+
+TF.saveSettings = function saveSettings(patch) {
+  TF.settings = TF.normalizeSettings({ ...TF.settings, ...patch });
+  TF.storage.set(TF.settings);
+  for (const fn of TF.listeners) {
+    try { fn(TF.settings); } catch (e) { console.error('[UnYouTube]', e); }
+  }
+};
+
+TF.onSettings = (fn) => TF.listeners.add(fn);
+
+/**
+ * Element builder. YouTube enforces Trusted Types, so never assign innerHTML;
+ * build nodes with createElement/textContent only.
+ */
+TF.el = function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k === 'style') node.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+    else if (k in node && typeof v !== 'string') node[k] = v;
+    else node.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) {
+    if (c == null || c === false) continue;
+    node.append(c instanceof Node ? c : String(c));
+  }
+  return node;
+};
+
+/** Run fn on every YouTube SPA navigation and once on load. */
+TF.onNavigate = function onNavigate(fn) {
+  const run = () => { try { fn(location); } catch (e) { console.error('[UnYouTube]', e); } };
+  window.addEventListener('yt-navigate-finish', run);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
+  else run();
+};
+
+/** Create or update a <style id=...> element. Works before <head> exists (document-start). */
+TF.injectStyle = function injectStyle(id, css) {
+  let style = document.getElementById(id);
+  if (!style) {
+    style = TF.el('style', { id });
+    (document.head || document.documentElement).append(style);
+  }
+  style.textContent = css;
+  return style;
+};
