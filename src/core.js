@@ -110,15 +110,44 @@ TF.storage = {
 TF.settings = TF.normalizeSettings(TF.storage.get());
 TF.listeners = new Set();
 
-TF.saveSettings = function saveSettings(patch) {
-  TF.settings = TF.normalizeSettings({ ...TF.settings, ...patch });
-  TF.storage.set(TF.settings);
+TF.emitSettings = function emitSettings() {
   for (const fn of TF.listeners) {
     try { fn(TF.settings); } catch (e) { console.error('[UnYouTube]', e); }
   }
 };
 
+TF.saveSettings = function saveSettings(patch) {
+  TF.settings = TF.normalizeSettings({ ...TF.settings, ...patch });
+  TF.storage.set(TF.settings);
+  TF.emitSettings();
+};
+
 TF.onSettings = (fn) => TF.listeners.add(fn);
+
+/**
+ * Re-read settings from storage and notify listeners if they changed. Each tab reads storage once at load,
+ * so without this a tab left open (or restored from the back/forward cache) keeps stale settings, and
+ * saving from it would overwrite what another tab saved. Returns true when something changed.
+ */
+TF.reloadSettings = function reloadSettings(raw = TF.storage.get()) {
+  const next = TF.normalizeSettings(raw);
+  if (JSON.stringify(next) === JSON.stringify(TF.settings)) return false;
+  TF.settings = next;
+  TF.emitSettings();
+  return true;
+};
+
+/** Keep TF.settings in sync with changes made in other tabs. */
+TF.watchStorage = function watchStorage() {
+  try {
+    if (typeof GM_addValueChangeListener === 'function') {
+      GM_addValueChangeListener(TF.STORAGE_KEY, (_key, _old, value, remote) => { if (remote) TF.reloadSettings(value); });
+    }
+  } catch (_) { /* manager without change listeners; the events below still cover it */ }
+  window.addEventListener('storage', (e) => { if (e.key === TF.STORAGE_KEY) TF.reloadSettings(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) TF.reloadSettings(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') TF.reloadSettings(); });
+};
 
 /**
  * Element builder. YouTube enforces Trusted Types, so never assign innerHTML;
@@ -150,13 +179,34 @@ TF.onNavigate = function onNavigate(fn) {
   else run();
 };
 
-/** Create or update a <style id=...> element. Works before <head> exists (document-start). */
+/**
+ * Create or update a <style id=...> element. Works before <head> exists (document-start).
+ * At document-start some managers/browsers run us before <html> exists; the element is then attached
+ * as soon as the root appears, instead of throwing and leaving the page unstyled until a reload.
+ */
 TF.injectStyle = function injectStyle(id, css) {
-  let style = document.getElementById(id);
-  if (!style) {
-    style = TF.el('style', { id });
-    (document.head || document.documentElement).append(style);
-  }
+  let style = document.getElementById(id) || TF.pendingStyles.get(id);
+  if (!style) style = TF.el('style', { id });
   style.textContent = css;
+  if (!style.isConnected) TF.attachStyle(style);
   return style;
+};
+
+TF.pendingStyles = new Map();
+
+TF.attachStyle = function attachStyle(style) {
+  const parent = document.head || document.documentElement;
+  if (parent) {
+    TF.pendingStyles.delete(style.id);
+    parent.append(style);
+    return;
+  }
+  if (TF.pendingStyles.has(style.id)) return;
+  TF.pendingStyles.set(style.id, style);
+  const obs = new MutationObserver(() => {
+    if (!document.documentElement) return;
+    obs.disconnect();
+    for (const s of TF.pendingStyles.values()) TF.attachStyle(s);
+  });
+  obs.observe(document, { childList: true });
 };
