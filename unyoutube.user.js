@@ -1334,8 +1334,8 @@ TF.panel = {
   init() {
     try {
       if (typeof GM_registerMenuCommand === 'function') {
-        GM_registerMenuCommand('UnYouTube Settings', () => TF.panel.open());
-        GM_registerMenuCommand('UnYouTube Quick Settings', () => TF.quickMenu.open());
+        GM_registerMenuCommand('Settings', () => TF.panel.open());
+        GM_registerMenuCommand('Quick Settings', () => TF.quickMenu.open());
       }
     } catch (_) { /* manager without menu support */ }
     document.addEventListener('keydown', (e) => {
