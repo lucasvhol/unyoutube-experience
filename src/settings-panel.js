@@ -1,5 +1,7 @@
-/* settings-panel.js: settings dialog (Alt+U, userscript menu, or the gear in YouTube's top bar).
+/* settings-panel.js: the settings popover (gear in YouTube's top bar, Alt+U, or the userscript menu).
  *
+ * One compact popover with three levels: quick toggles (Hide options + `quick: true` fields) -> "All settings"
+ * category list -> one category's options, with a back button. Search covers every setting from any level.
  * Rendered inside a shadow root so YouTube's CSS can't restyle it and ours can't leak out.
  * Changes apply instantly; there is no Save button.
  */
@@ -26,7 +28,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'hideFundraiser', label: 'Fundraisers' },
   { key: 'disableAmbientMode', label: 'Ambient mode glow' },
   { heading: 'Top bar and sidebar' },
-  { key: 'hideTopBar', label: 'Whole top bar', desc: 'Alt+U and Alt+Shift+U still open the menus' },
+  { key: 'hideTopBar', label: 'Whole top bar', desc: 'Alt+U still opens this menu' },
   { key: 'hideNotifications', label: 'Notification bell' },
   { key: 'hideSubscriptions', label: 'Subscriptions', desc: 'Sidebar entries and the Subscriptions feed' },
   { key: 'hideExplore', label: 'Explore / Trending' },
@@ -70,7 +72,6 @@ TF.SETTINGS_SCHEMA = [
   { section: 'Menu', icon: 'menu' },
   { key: 'panelTheme', label: 'Menu theme', type: 'select', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
   { key: 'mastheadButton', label: 'Gear button in the top bar', desc: 'Alt+U always opens this menu' },
-  { key: 'gearOpens', label: 'Gear button opens', type: 'select', options: [['quick', 'Quick menu'], ['full', 'All settings']], desc: 'Alt+Shift+U always opens the quick menu' },
 ];
 
 /**
@@ -94,6 +95,8 @@ TF.ICONS = {
   menu: [['path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }],
     ['circle', { cx: '15', cy: '6', r: '2' }], ['circle', { cx: '9', cy: '12', r: '2' }], ['circle', { cx: '17', cy: '18', r: '2' }]],
   close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
+  back: [['path', { d: 'M15 5l-7 7 7 7' }]],
+  chevron: [['path', { d: 'M9 5l7 7-7 7' }]],
 };
 
 /** Build an inline SVG icon from TF.ICONS. */
@@ -157,91 +160,90 @@ TF.CONTROLS_CSS = `
   .seg button[aria-checked="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
 `;
 
+
+/** Quick view groups: [{ heading, fields }]: the Hide tab, then fields marked `quick: true`. Pure (unit-tested). */
+TF.quickGroups = function quickGroups() {
+  const groups = [];
+  for (const s of TF.schemaSections()) {
+    if (s.section === 'Hide') groups.push(...s.groups.map((g) => ({ heading: g.heading || 'Hide', fields: g.fields })));
+  }
+  const extra = TF.SETTINGS_SCHEMA.filter((f) => f.quick);
+  if (extra.length) groups.push({ heading: 'Behavior', fields: extra });
+  return groups;
+};
+
 TF.PANEL_CSS = `
   :host { all: initial; }
   * { box-sizing: border-box; }
-  .backdrop {
-    position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center;
-    background: rgba(0, 0, 0, .45); backdrop-filter: blur(2px);
-    font: 14px/1.45 Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
-    animation: fade .12s ease-out;
-  }
-  @keyframes fade { from { opacity: 0; } }
   ${TF.themeCss('.panel')}
   .panel {
-    width: min(780px, 96vw); height: min(620px, 92vh); display: grid; grid-template-columns: 200px 1fr;
-    grid-template-rows: auto 1fr; background: var(--bg); color: var(--fg); border-radius: 16px;
-    box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line);
+    position: fixed; top: 56px; right: 16px; z-index: 2147483000; width: min(600px, calc(100vw - 32px));
+    max-height: calc(100vh - 72px); display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+    font: 13px/1.4 Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif; animation: pop .1s ease-out;
   }
-  header {
-    grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px;
-    border-bottom: 1px solid var(--line);
-  }
-  .logo { width: 28px; height: 28px; flex: none; margin-right: -4px; user-select: none; }
-  h1 { font-size: 17px; font-weight: 600; margin: 0; white-space: nowrap; }
-  h1 small { font-weight: 400; color: var(--fg2); font-size: 12px; margin-left: 6px; }
-  .search {
-    flex: 1; min-width: 0; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line);
-    background: var(--bg2); color: var(--fg); font: inherit;
-  }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px); } }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--line); }
+  .logo { width: 22px; height: 22px; flex: none; margin-left: 6px; user-select: none; }
+  h1 { font-size: 14px; font-weight: 600; margin: 0 4px 0 0; white-space: nowrap; }
+  .search { flex: 1; min-width: 60px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line);
+    background: var(--bg2); color: var(--fg); font: inherit; }
   .search::placeholder { color: var(--fg2); }
-  .icon-btn {
-    width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--fg2);
-    font-size: 18px; cursor: pointer; display: grid; place-items: center;
-  }
+  .btn { border: 1px solid var(--line); background: var(--bg2); color: var(--fg); font: inherit; padding: 5px 12px;
+    border-radius: 15px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--bg3); }
+  .icon-btn { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 0; background: transparent; color: var(--fg2);
+    cursor: pointer; display: grid; place-items: center; }
   .icon-btn:hover { background: var(--bg3); color: var(--fg); }
-  nav { background: var(--bg2); border-right: 1px solid var(--line); padding: 10px 8px; overflow-y: auto; }
-  nav button {
-    width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 2px;
-    border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
-  }
-  nav button:hover { background: var(--bg3); }
-  nav button[aria-selected="true"] { background: var(--bg3); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
-  nav .ico { width: 20px; height: 20px; display: grid; place-items: center; color: var(--fg2); flex: none; }
-  nav button[aria-selected="true"] .ico { color: var(--accent); }
   svg { display: block; }
-  main { overflow-y: auto; padding: 8px 24px 24px; }
-  h3 { font-size: 13px; font-weight: 600; margin: 16px 0 0; color: var(--fg); }
-  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); margin: 18px 0 6px; }
-  .row {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .row:last-of-type { border-bottom: 0; }
+  main { overflow-y: auto; padding: 2px 14px 12px; }
+  h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); margin: 12px 0 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .grid .row { padding: 4px 0; min-height: 30px; border: 0; }
+  .grid .row.wide { grid-column: 1 / -1; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .list .row:last-child { border-bottom: 0; }
   .label { display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
-  .desc { color: var(--fg2); font-size: 12.5px; }
-  .empty { color: var(--fg2); padding: 24px 0; text-align: center; }
+  .desc { color: var(--fg2); font-size: 12px; }
+  .empty { color: var(--fg2); padding: 20px 0; text-align: center; }
+  .cats { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+  .cat { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+  .cat:hover { background: var(--bg2); }
+  .cat .ico { width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center; background: var(--bg2); color: var(--accent); }
+  .cat .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .cat .txt span { color: var(--fg2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat .chev { color: var(--fg2); flex: none; }
   ${TF.CONTROLS_CSS}
-  .range { display: flex; align-items: center; gap: 10px; flex: none; }
-  .range input { width: 160px; accent-color: var(--accent); }
-  .range output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--fg2); }
+  .grid .switch { width: 32px; height: 18px; border-radius: 9px; }
+  .grid .switch::after { width: 12px; height: 12px; }
+  .grid .switch:checked::after { transform: translateX(14px); }
+  .seg button { font-size: 12px; padding: 4px 9px; }
+  .range { display: flex; align-items: center; gap: 8px; flex: none; }
+  .range input { width: 140px; accent-color: var(--accent); }
+  .range output { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--fg2); }
   .color { display: flex; align-items: center; gap: 10px; flex: none; }
-  .color input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  .color input[type="color"] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
   .color input[type="color"]:disabled { opacity: .35; cursor: default; }
-  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
-  .preset { text-align: left; border: 1px solid var(--line); background: var(--bg2); color: var(--fg); border-radius: 12px;
-    padding: 12px 14px; font: inherit; cursor: pointer; }
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; }
+  .preset { text-align: left; border: 1px solid var(--line); background: var(--bg2); color: var(--fg); border-radius: 10px;
+    padding: 10px 12px; font: inherit; cursor: pointer; }
   .preset:hover { border-color: var(--fg2); }
   .preset b { display: block; margin-bottom: 2px; }
-  .preset span { color: var(--fg2); font-size: 12.5px; }
+  .preset span { color: var(--fg2); font-size: 12px; }
   .preset[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-  .btn { border: 1px solid var(--line); background: var(--bg2); color: var(--fg); font: inherit; padding: 7px 14px;
-    border-radius: 18px; cursor: pointer; }
-  .btn:hover { background: var(--bg3); }
+  footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  @media (max-width: 600px) {
-    .panel { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; }
-    nav { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 6px; }
-    nav button { width: auto; white-space: nowrap; margin: 0 2px 0 0; }
-  }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } h1 { display: none; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 `;
 
 TF.panel = {
   host: null,
-  tab: 'Presets',
+  /** 'quick' (toggles), 'all' (category list), 'Presets', or a schema section name. */
+  view: 'quick',
   query: '',
+  anchor: null,
   returnFocus: null,
 
   isOpen() { return !!(this.host && this.host.isConnected); },
@@ -249,119 +251,103 @@ TF.panel = {
   /** Shadow root of the open panel (tests use this too). */
   get root() { return this.host ? this.host.shadowRoot : null; },
 
-  open() {
+  /** anchor: the element that opened the panel (gear); clicks on it toggle instead of counting as "outside". */
+  open(anchor = null) {
     if (this.isOpen()) return;
+    this.anchor = anchor;
     this.returnFocus = document.activeElement;
+    this.view = 'quick';
+    this.query = '';
     this.host = TF.el('div', { id: 'unyt-settings-host' });
     const root = this.host.attachShadow({ mode: 'open' });
     root.append(TF.el('style', { text: TF.PANEL_CSS }));
-    this.query = '';
-    this.renderShell(root);
+    const panel = TF.el('div', {
+      class: 'panel', role: 'dialog', 'aria-labelledby': 'unyt-title', 'data-theme': TF.panelThemeFor(TF.settings.panelTheme),
+    }, [TF.el('header'), TF.el('main')]);
+    // Keep YouTube's global hotkeys (k, j, l, f, /...) from firing while the panel has focus.
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+      panel.addEventListener(type, (e) => {
+        if (type === 'keydown') this.onKey(e);
+        e.stopPropagation();
+      });
+    }
+    root.append(panel);
     (document.body || document.documentElement).append(this.host);
-    this.renderNav();
-    this.renderMain();
+    this.render();
+    document.addEventListener('pointerdown', this.onOutside, true);
     root.querySelector('.search').focus();
   },
 
   close() {
     if (!this.isOpen()) return;
+    document.removeEventListener('pointerdown', this.onOutside, true);
     this.host.remove();
     this.host = null;
-    if (this.returnFocus && typeof this.returnFocus.focus === 'function') this.returnFocus.focus();
+    if (this.returnFocus && this.returnFocus.isConnected && typeof this.returnFocus.focus === 'function') this.returnFocus.focus();
   },
 
-  toggle() { if (this.isOpen()) this.close(); else this.open(); },
+  toggle(anchor = null) { if (this.isOpen()) this.close(); else this.open(anchor); },
 
-  renderShell(root) {
-    const search = TF.el('input', {
-      class: 'search', type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings',
-      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.renderNav(); this.renderMain(); },
-    });
-    const panel = TF.el('div', {
-      class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'unyt-title',
-      'data-theme': TF.panelThemeFor(TF.settings.panelTheme),
-    }, [
-      TF.el('header', {}, [
-        TF.ICON_URL ? TF.el('img', { class: 'logo', src: TF.ICON_URL, alt: '', width: '28', height: '28', draggable: 'false' }) : null,
-        TF.el('h1', { id: 'unyt-title' }, ['UnYouTube', TF.el('small', { text: 'settings' })]),
-        search,
-        TF.el('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => this.close() }, [TF.icon('close', 18)]),
-      ]),
-      TF.el('nav', { role: 'tablist', 'aria-label': 'Sections', 'aria-orientation': 'vertical', onkeydown: (e) => this.onNavKey(e) }),
-      TF.el('main', { role: 'tabpanel', tabindex: '-1' }),
-    ]);
-    const backdrop = TF.el('div', {
-      class: 'backdrop',
-      onclick: (e) => { if (e.target === backdrop) this.close(); },
-    }, [panel]);
-    // Keep YouTube's global hotkeys (k, j, l, f, /...) from firing while the menu is in use.
-    for (const type of ['keydown', 'keypress', 'keyup']) {
-      backdrop.addEventListener(type, (e) => {
-        if (type === 'keydown') this.onKey(e);
-        e.stopPropagation();
-      });
-    }
-    root.append(backdrop);
+  /** Arrow function so it can be added and removed as a listener. */
+  onOutside: (e) => {
+    const p = TF.panel;
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
+    if (path.includes(p.host) || (p.anchor && path.includes(p.anchor))) return;
+    p.close();
   },
 
-  tabs() { return ['Presets', ...TF.schemaSections().map((s) => s.section)]; },
-
-  iconFor(tab) {
-    if (tab === 'Presets') return 'presets';
-    const s = TF.schemaSections().find((x) => x.section === tab);
-    return s ? s.icon : '';
+  /** One step up: search -> view, category -> All settings -> quick toggles. Returns false at the top. */
+  back() {
+    if (this.query) this.setQuery('');
+    else if (this.view === 'quick') return false;
+    else this.go(this.view === 'all' ? 'quick' : 'all');
+    return true;
   },
 
-  renderNav() {
-    const nav = this.root.querySelector('nav');
-    nav.replaceChildren();
-    const searching = !!this.query;
-    for (const tab of this.tabs()) {
-      const selected = !searching && tab === this.tab;
-      nav.append(TF.el('button', {
-        role: 'tab', 'aria-selected': String(selected), 'data-tab': tab,
-        tabindex: selected || (searching && tab === 'Presets') ? '0' : '-1',
-        onclick: () => { this.tab = tab; this.clearSearch(); this.renderNav(); this.renderMain(); },
-      }, [TF.el('span', { class: 'ico', 'aria-hidden': 'true' }, [TF.icon(this.iconFor(tab))]), tab]));
-    }
-  },
-
-  clearSearch() {
+  go(view) {
+    this.view = view;
     this.query = '';
-    const search = this.root.querySelector('.search');
-    if (search) search.value = '';
+    this.render();
+    const main = this.root.querySelector('main');
+    main.scrollTop = 0;
+    const first = main.querySelector('button, input');
+    (first || this.root.querySelector('.search')).focus();
   },
 
-  /** Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern). */
-  onNavKey(e) {
-    const tabs = [...this.root.querySelectorAll('nav [role="tab"]')];
-    const i = tabs.indexOf(this.root.activeElement);
-    if (i < 0) return;
-    const next = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-    if (next === undefined) return;
-    e.preventDefault();
-    const name = tabs[(next + tabs.length) % tabs.length].dataset.tab;
-    this.tab = name;
-    this.clearSearch();
-    this.renderNav();
+  setQuery(q) {
+    this.query = q.trim().toLowerCase();
+    const search = this.root.querySelector('.search');
+    if (search && !q) search.value = '';
     this.renderMain();
-    this.root.querySelector(`nav [data-tab="${name}"]`).focus();
   },
 
   onKey(e) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      if (this.query) { this.clearSearch(); this.renderNav(); this.renderMain(); } else this.close();
-      return;
-    }
-    if (e.key === 'Tab') { // keep focus inside the dialog
-      const focusables = [...this.root.querySelectorAll('button:not([tabindex="-1"]), input:not(:disabled)')];
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = this.root.activeElement;
-      if (e.shiftKey && active === first) { last.focus(); e.preventDefault(); } else if (!e.shiftKey && active === last) { first.focus(); e.preventDefault(); }
-    }
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    if (!this.back()) this.close();
+  },
+
+  title() {
+    if (this.view === 'quick') return 'UnYouTube';
+    return this.view === 'all' ? 'All settings' : this.view;
+  },
+
+  render() {
+    const header = this.root.querySelector('header');
+    const top = this.view === 'quick';
+    const search = TF.el('input', {
+      class: 'search', type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', value: this.query,
+      oninput: (e) => this.setQuery(e.target.value),
+    });
+    header.replaceChildren(...[
+      top ? (TF.ICON_URL ? TF.el('img', { class: 'logo', src: TF.ICON_URL, alt: '', width: '22', height: '22', draggable: 'false' }) : null)
+        : TF.el('button', { class: 'icon-btn', title: 'Back (Esc)', 'aria-label': 'Back', 'data-action': 'back', onclick: () => this.back() }, [TF.icon('back', 18)]),
+      TF.el('h1', { id: 'unyt-title', text: this.title() }),
+      search,
+      top ? TF.el('button', { class: 'btn', text: 'All settings', 'data-action': 'all-settings', onclick: () => this.go('all') }) : null,
+      TF.el('button', { class: 'icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => this.close() }, [TF.icon('close', 16)]),
+    ].filter(Boolean));
+    this.renderMain();
   },
 
   matches(f, section = '') {
@@ -379,32 +365,58 @@ TF.panel = {
         const fields = s.fields.filter((f) => this.matches(f, s.section));
         if (!fields.length) continue;
         found += fields.length;
-        main.append(TF.el('h2', { text: s.section }), ...fields.map((f) => this.renderField(f)));
+        main.append(TF.el('h2', { text: s.section }), TF.el('div', { class: 'list' }, fields.map((f) => this.renderField(f))));
       }
       if (!found) main.append(TF.el('p', { class: 'empty', text: `No settings match \u201C${this.query}\u201D` }));
       return;
     }
-    if (this.tab === 'Presets') {
-      main.append(this.renderPresets());
-      return;
-    }
-    const s = TF.schemaSections().find((x) => x.section === this.tab);
-    if (!s) return;
-    main.append(TF.el('h2', { text: s.section }));
+    if (this.view === 'quick') main.append(...this.renderQuick());
+    else if (this.view === 'all') main.append(this.renderCategories());
+    else if (this.view === 'Presets') main.append(...this.renderPresets());
+    else main.append(...this.renderSection(this.view));
+  },
+
+  renderQuick() {
+    return TF.quickGroups().flatMap((g) => [TF.el('h2', { text: g.heading }), TF.el('div', { class: 'grid' }, g.fields.map((f) => {
+      const id = `unyt-${f.key}`;
+      return TF.el('div', { class: f.type === 'select' ? 'row wide' : 'row', 'data-key': f.key, title: f.desc || null }, [
+        TF.el('label', { class: 'label', for: id, text: f.label }),
+        this.renderControl(f, id),
+      ]);
+    }))]);
+  },
+
+  /** Category list: Presets first, then every schema section with a preview of what it holds. */
+  renderCategories() {
+    const cats = [{ name: 'Presets', icon: 'presets', hint: Object.values(TF.PRESETS).map((p) => p.label).join(', ') },
+      ...TF.schemaSections().map((s) => ({ name: s.section, icon: s.icon, hint: s.fields.map((f) => f.label).join(', ') }))];
+    return TF.el('nav', { class: 'cats', 'aria-label': 'Categories' }, cats.map((c) => TF.el('button', {
+      class: 'cat', 'data-cat': c.name, onclick: () => this.go(c.name),
+    }, [
+      TF.el('span', { class: 'ico', 'aria-hidden': 'true' }, [TF.icon(c.icon, 18)]),
+      TF.el('span', { class: 'txt' }, [TF.el('b', { text: c.name }), TF.el('span', { text: c.hint })]),
+      TF.el('span', { class: 'chev', 'aria-hidden': 'true' }, [TF.icon('chevron', 16)]),
+    ])));
+  },
+
+  renderSection(name) {
+    const s = TF.schemaSections().find((x) => x.section === name);
+    if (!s) return [];
+    const out = [];
     for (const g of s.groups) {
-      if (g.heading) main.append(TF.el('h3', { text: g.heading }));
-      main.append(...g.fields.map((f) => this.renderField(f)));
+      if (g.heading) out.push(TF.el('h2', { text: g.heading }));
+      out.push(TF.el('div', { class: 'list' }, g.fields.map((f) => this.renderField(f))));
     }
-    main.append(TF.el('footer', {}, [TF.el('button', {
+    out.push(TF.el('footer', {}, [TF.el('button', {
       class: 'btn', text: `Reset ${s.section.toLowerCase()}`, 'data-action': 'reset-section',
       onclick: () => TF.saveSettings(Object.fromEntries(s.fields.map((f) => [f.key, TF.DEFAULTS[f.key]]))),
     })]));
+    return out;
   },
 
   renderPresets() {
     const active = TF.activePreset(TF.settings);
-    return TF.el('div', {}, [
-      TF.el('h2', { text: 'Presets' }),
+    return [
       TF.el('p', { class: 'desc', text: 'One click sets the look. What you hide, redirects, watch-page defaults and live settings stay as they are.' }),
       TF.el('div', { class: 'presets' }, Object.entries(TF.PRESETS).map(([name, p]) => TF.el('button', {
         class: 'preset', 'aria-pressed': String(name === active), 'data-preset': name,
@@ -414,7 +426,7 @@ TF.panel = {
         class: 'btn', text: 'Reset everything', 'data-action': 'reset-all',
         onclick: () => TF.saveSettings({ ...TF.DEFAULTS }),
       })]),
-    ]);
+    ];
   },
 
   renderField(f) {
@@ -468,7 +480,7 @@ TF.panel = {
     return `${v}${f.unit || ''}`;
   },
 
-  /** Re-render after a settings change, keeping focus and scroll position. */
+  /** Re-render after a settings change (here, another tab or a preset), keeping the view, focus and scroll. */
   refreshValues() {
     const root = this.root;
     const main = root.querySelector('main');
@@ -481,9 +493,10 @@ TF.panel = {
     root.querySelector('.panel').dataset.theme = TF.panelThemeFor(TF.settings.panelTheme);
     this.renderMain();
     main.scrollTop = scroll;
+    if (active && active.classList && active.classList.contains('search')) return; // header is not re-rendered
     let target = null;
-    if (row) target = root.querySelector(`[data-key="${row.dataset.key}"] ${inner || 'input'}`);
-    else if (inner) target = root.querySelector(inner);
+    if (row) target = root.querySelector(`main [data-key="${row.dataset.key}"] ${inner || 'input'}`);
+    else if (inner) target = root.querySelector(`main ${inner}`);
     if (target) target.focus();
   },
 
@@ -502,11 +515,11 @@ TF.panel = {
     path.setAttribute('d', 'M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.4-2.9a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z');
     svg.append(path);
     const btn = TF.el('button', {
-      id: 'unyt-gear', title: 'UnYouTube (Alt+Shift+U quick menu, Alt+U all settings)', 'aria-label': 'UnYouTube settings',
+      id: 'unyt-gear', title: 'UnYouTube settings (Alt+U)', 'aria-label': 'UnYouTube settings',
       'aria-haspopup': 'dialog',
       style: 'width:40px;height:40px;margin-right:8px;border:0;border-radius:50%;background:transparent;'
         + 'color:var(--yt-spec-text-primary,#0f0f0f);cursor:pointer;display:inline-grid;place-items:center;',
-      onclick: () => { if (TF.settings.gearOpens === 'full') this.toggle(); else TF.quickMenu.toggle(btn); },
+      onclick: () => this.toggle(btn),
       onmouseenter: (e) => { e.currentTarget.style.background = 'var(--yt-spec-badge-chip-background,rgba(0,0,0,.05))'; },
       onmouseleave: (e) => { e.currentTarget.style.background = 'transparent'; },
     }, [svg]);
@@ -515,16 +528,12 @@ TF.panel = {
 
   init() {
     try {
-      if (typeof GM_registerMenuCommand === 'function') {
-        GM_registerMenuCommand('UnYouTube settings', () => TF.panel.open());
-        GM_registerMenuCommand('UnYouTube quick menu', () => TF.quickMenu.open());
-      }
+      if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Settings', () => TF.panel.open());
     } catch (_) { /* manager without menu support */ }
     document.addEventListener('keydown', (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || !(e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) return;
       e.preventDefault();
-      if (e.shiftKey) TF.quickMenu.toggle();
-      else { TF.quickMenu.close(); TF.panel.toggle(); }
+      TF.panel.toggle();
     }, true);
     TF.onSettings(() => { this.syncMastheadButton(); if (this.isOpen()) this.refreshValues(); });
     TF.onNavigate(() => this.syncMastheadButton());

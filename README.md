@@ -4,9 +4,9 @@
   <p><strong>Customize YouTube's look, cut the clutter, and rewind livestreams — without replacing YouTube's player.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-0.5.0-e5302f?style=flat-square" alt="Version 0.5.0" />
+    <img src="https://img.shields.io/badge/version-0.6.0-e5302f?style=flat-square" alt="Version 0.6.0" />
     <img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="MIT License" />
-    <img src="https://img.shields.io/badge/56_options_%2B_3_presets-2ea44f?style=flat-square" alt="56 options and 3 presets" />
+    <img src="https://img.shields.io/badge/55_options_%2B_3_presets-2ea44f?style=flat-square" alt="55 options and 3 presets" />
     <img src="https://img.shields.io/badge/runs_at-document--start-555555?style=flat-square" alt="Runs at document-start" />
     <img src="https://img.shields.io/badge/Tampermonkey_%7C_Violentmonkey-ready-00485b?style=flat-square" alt="Tampermonkey and Violentmonkey ready" />
   </p>
@@ -23,7 +23,7 @@
 
 ---
 
-UnYouTube Experience is a lightweight userscript that gives you **56 instant-apply settings** and **3 era-inspired presets** layered right on top of YouTube's current web app. Clean up Shorts and recommendations, switch to a sharper classic look, automate theater mode or redirects, and get dedicated rewind controls on livestreams — all with zero layout flicker on load.
+UnYouTube Experience is a lightweight userscript that gives you **55 instant-apply settings** and **3 era-inspired presets** layered right on top of YouTube's current web app. Clean up Shorts and recommendations, switch to a sharper classic look, automate theater mode or redirects, and get dedicated rewind controls on livestreams — all with zero layout flicker on load.
 
 ## Why UnYouTube?
 
@@ -33,7 +33,7 @@ Projects like [StarTube](https://github.com/lightbeam24/StarTube) (MIT) recreate
 | :--- | :---: | :---: | :---: |
 | **Native current player** | Yes | No (older player build) | **Yes** |
 | **Livestream rewind (DVR)** | Scrub bar only | Often broken | **Full controls + shortcuts** |
-| **Visual customization** | Minimal | Deep era recreation (`watch4`–`watch8`, `Channels3`) | **56 CSS/JS tweaks + 3 era-ish presets** |
+| **Visual customization** | Minimal | Deep era recreation (`watch4`–`watch8`, `Channels3`) | **55 CSS/JS tweaks + 3 era-ish presets** |
 | **No flash of default layout** | — | Varies | **Yes (`document-start` CSS)** |
 | **Open-source, single file** | — | Depends on closed-source V3 | **Yes (plain JS + CSS, MIT)** |
 
@@ -46,9 +46,9 @@ Projects like [StarTube](https://github.com/lightbeam24/StarTube) (MIT) recreate
 1. Install a userscript manager: [**Tampermonkey**](https://www.tampermonkey.net/) or [**Violentmonkey**](https://violentmonkey.github.io/).
 2. Open the raw script: [**`unyoutube.user.js`**](https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/unyoutube.user.js) and click **Install**.
 3. Open YouTube and launch the settings menu in any of three ways:
-   - Click the **gear button** in YouTube's top bar (next to notifications) for the **quick menu** of on/off toggles
-   - Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> for the quick menu, or <kbd>Alt</kbd>+<kbd>U</kbd> for all settings
-   - Open your userscript manager menu → **UnYouTube quick menu** / **UnYouTube settings**
+   - Click the **gear button** in YouTube's top bar (next to notifications)
+   - Press <kbd>Alt</kbd>+<kbd>U</kbd>
+   - Open your userscript manager menu → **Settings**
 
 ---
 
@@ -72,20 +72,20 @@ Every ongoing livestream on `/watch` or `/live` gets compact rewind controls mou
 
 ---
 
-### Quick Menu
-
-A compact popover under the gear button with every **Hide** option plus *Turn off autoplay* and the Home redirect, in a two-column grid that fits on one screen. Toggles apply instantly; <kbd>Esc</kbd> or a click outside closes it, and **All settings** opens the full dialog. Prefer the full dialog on the gear? Set **Menu → Gear button opens → All settings**.
-
 ### Settings Menu
 
-Designed to feel native and never get in your way:
+One compact popover under the gear button, with three levels:
+
+1. **Quick toggles** (what opens first): every **Hide** option plus *Turn off autoplay* and the Home redirect, in a two-column grid that fits on one screen.
+2. **All settings**: a list of categories (Presets, Hide, Look, Top bar, Sidebar, Watch page, Livestreams, Menu), each with a preview of what it holds.
+3. **A category**: its options with descriptions, plus a reset button. The back arrow (or <kbd>Esc</kbd>) goes up one level.
 
 - **Instant apply, no Save button** — toggle any switch, drag any slider, or pick a preset and watch the page update immediately.
-- **Live search** — filters across section names, option labels, descriptions, *and* choice names (e.g., searching `Arial` finds Font; searching `DVR` finds Rewind controls).
+- **Live search from any level** — filters across section names, option labels, descriptions, *and* choice names (e.g., searching `Arial` finds Font; searching `DVR` finds Rewind controls).
 - **Theme-aware** — **Auto** follows YouTube's dark mode automatically, or lock it to **Light** or **Dark**.
 - **Isolated UI** — rendered inside an open Shadow DOM so YouTube's CSS can't break the menu and the script's styles can't leak onto YouTube.
-- **Keyboard-friendly** — arrow keys / <kbd>Home</kbd> / <kbd>End</kbd> move between sections, <kbd>Tab</kbd> stays trapped inside the modal, YouTube's hotkeys (<kbd>K</kbd>, <kbd>J</kbd>, <kbd>L</kbd>, <kbd>F</kbd>, <kbd>/</kbd>) are suppressed while open, and <kbd>Esc</kbd> clears search first before closing.
-- **Safe resets** — reset a single section from its footer, or restore all 56 settings from the **Presets** tab.
+- **Keyboard-friendly** — the search box is focused on open, YouTube's hotkeys (<kbd>K</kbd>, <kbd>J</kbd>, <kbd>L</kbd>, <kbd>F</kbd>, <kbd>/</kbd>) are suppressed while you're in the menu, and <kbd>Esc</kbd> clears search, then goes back a level, then closes. A click outside also closes it.
+- **Safe resets** — reset a single section from its footer, or restore all 55 settings from the **Presets** category.
 
 ---
 
@@ -123,7 +123,7 @@ One click applies a cohesive look inspired by an era of YouTube. They are **appr
 Pure CSS options inject at **`document-start`** so you never see a flash of the default layout. Options marked **`JS`** use lightweight runtime behavior.
 
 ### Hide
-Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (also all in the quick menu).
+Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (also all on the first screen of the menu).
 
 | Option | Default | What it does |
 | :--- | :---: | :--- |
@@ -144,7 +144,7 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | **Merch, tickets and offers** | Off | Hides merch shelves, ticket and offer modules |
 | **Fundraisers** | Off | Hides donation shelves |
 | **Ambient mode glow** | **On** | Turns off the colored glow behind the player |
-| **Whole top bar** | Off | Hides the masthead (<kbd>Alt</kbd>+<kbd>U</kbd> / <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> still open the menus) |
+| **Whole top bar** | Off | Hides the masthead (<kbd>Alt</kbd>+<kbd>U</kbd> still opens the menu) |
 | **Notification bell** | Off | Hides the notifications button |
 | **Subscriptions** | Off | Hides Subscriptions sidebar entries and the Subscriptions feed |
 | **Explore / Trending** | Off | Hides the Explore section and Trending entries |
@@ -202,7 +202,6 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | **Snap to live within** | `3s` | `0–30s` |
 | **Menu theme** | Auto | Auto / Light / Dark |
 | **Gear button in the top bar** | **On** | On / Off (<kbd>Alt</kbd>+<kbd>U</kbd> always works) |
-| **Gear button opens** | Quick menu | Quick menu / All settings |
 
 ---
 
@@ -211,12 +210,10 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | Shortcut | Action |
 | :--- | :--- |
 | <kbd>Alt</kbd>+<kbd>U</kbd> | Toggle the UnYouTube settings menu |
-| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> | Toggle the quick menu |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Rewind livestream by the long skip interval |
 | <kbd>Alt</kbd>+<kbd>→</kbd> | Forward livestream by the long skip interval |
 | <kbd>Alt</kbd>+<kbd>End</kbd> | Jump back to the live edge |
-| <kbd>↑</kbd> / <kbd>↓</kbd> / <kbd>←</kbd> / <kbd>→</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> | Move between settings sections (when focused in the sidebar) |
-| <kbd>Esc</kbd> | Clear search query, then close settings |
+| <kbd>Esc</kbd> | Clear search, then go back a level, then close settings |
 
 ---
 
@@ -231,7 +228,7 @@ The streamer disabled DVR for that broadcast (or the stream's seekable window is
 <details>
 <summary><strong>I hid the gear button in the top bar — how do I open settings?</strong></summary>
 
-Press <kbd>Alt</kbd>+<kbd>U</kbd> on any YouTube page, or open your userscript manager extension icon and click **UnYouTube settings**.
+Press <kbd>Alt</kbd>+<kbd>U</kbd> on any YouTube page, or open your userscript manager extension icon and click **Settings**.
 </details>
 
 <details>
@@ -261,8 +258,7 @@ Source files live in `src/` and are concatenated into `unyoutube.user.js` by `bu
 | `src/live-dvr.js` | Live window math, player API / `<video>` fallback, control bar UI, keyboard shortcuts |
 | `src/features.js` | Runtime behaviors (logo target, redirects, Shorts → watch, theater, loop, idle guard, expand subscriptions, autoplay off) |
 | `src/presets.js` | Era presets and preserved-setting merge logic |
-| `src/settings-panel.js` | Shadow DOM settings dialog, inline SVG icons, live search, keyboard navigation, top-bar gear button |
-| `src/quick-menu.js` | Compact quick-toggle popover (gear / <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>) |
+| `src/settings-panel.js` | Shadow DOM settings popover (quick toggles → categories → options), inline SVG icons, live search, top-bar gear button |
 | `src/main.js` | Entry point wiring everything together |
 
 ### Build & Test
