@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 OUT = ROOT / "unyoutube.user.js"
 # Order matters: later modules use helpers defined by earlier ones.
-MODULES = ("core.js", "layout.js", "live-dvr.js", "settings-panel.js", "main.js")
+MODULES = ("core.js", "layout.js", "live-dvr.js", "features.js", "presets.js", "settings-panel.js", "main.js")
 
 
 def build() -> str:

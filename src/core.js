@@ -1,22 +1,62 @@
 /* core.js: settings store, DOM helpers, navigation hooks. */
 
 TF.DEFAULTS = Object.freeze({
-  // Layout
+  // Look
   hideShorts: false,
   hideComments: false,
   hideRelated: false,
   hideEndCards: true,
   disableAmbientMode: true,
-  squareCorners: false,
+  squareCorners: false, // thumbnails, buttons, chips
+  squarePlayer: false,
   squareAvatars: false,
-  compactMasthead: false,
-  videosPerRow: 0, // 0 = YouTube default
+  siteFont: 'default', // TF.ENUMS.siteFont
+  uiScale: 100, // percent, 80-130
+  hideDoodles: false,
+  topbarShadow: false,
+  wideSearch: false,
   accentColor: '', // '' = YouTube red
+  classicSpinner: false,
+  // Top bar
+  compactMasthead: false,
+  logoTarget: 'home', // TF.ENUMS.logoTarget
+  homeRedirect: 'off', // TF.ENUMS.homeRedirect
+  createButton: 'default', // TF.ENUMS.createButton
+  hideCastButton: false,
+  hideVoiceSearch: false,
+  // Sidebar
+  hideMiniGuide: false,
+  expandSubscriptions: false,
+  // Feeds
+  videosPerRow: 0, // 0 = YouTube default
+  // Watch page
+  loopByDefault: false,
+  theaterByDefault: false,
+  relatedSize: 'default', // TF.ENUMS.relatedSize
+  classicSubscribe: false,
   // Live DVR
   liveDvr: true,
   liveSkipSeconds: 10,
   liveLongSkipSeconds: 60,
   liveEdgeMarginSeconds: 3,
+});
+
+/** Allowed values for string settings (first entry is not necessarily the default). */
+TF.ENUMS = Object.freeze({
+  siteFont: ['default', 'roboto', 'arial'],
+  logoTarget: ['home', 'subscriptions', 'history', 'watchLater'],
+  homeRedirect: ['off', 'subscriptions'],
+  createButton: ['default', 'icon', 'hidden'],
+  relatedSize: ['default', 'small', 'large'],
+});
+
+/** Numeric ranges [min, max]; out-of-range values are clamped. */
+TF.RANGES = Object.freeze({
+  uiScale: [80, 130],
+  videosPerRow: [0, 8],
+  liveSkipSeconds: [1, 600],
+  liveLongSkipSeconds: [1, 3600],
+  liveEdgeMarginSeconds: [0, 30],
 });
 
 TF.STORAGE_KEY = 'unyoutube.settings';
@@ -27,18 +67,20 @@ TF.normalizeSettings = function normalizeSettings(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   for (const [key, def] of Object.entries(TF.DEFAULTS)) {
     const val = src[key];
-    if (typeof def === 'boolean') out[key] = typeof val === 'boolean' ? val : def;
-    else if (typeof def === 'number') {
+    if (typeof def === 'boolean') {
+      out[key] = typeof val === 'boolean' ? val : def;
+    } else if (typeof def === 'number') {
       const n = Number(val);
-      out[key] = Number.isFinite(n) && n >= 0 ? Math.round(n) : def;
+      const [min, max] = TF.RANGES[key] || [0, Infinity];
+      out[key] = val !== null && val !== '' && Number.isFinite(n) && n >= 0 ? Math.min(max, Math.max(min, Math.round(n))) : def;
     } else if (key === 'accentColor') {
       out[key] = typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val) ? val.toLowerCase() : def;
-    } else out[key] = typeof val === typeof def ? val : def;
+    } else if (TF.ENUMS[key]) {
+      out[key] = TF.ENUMS[key].includes(val) ? val : def;
+    } else {
+      out[key] = typeof val === typeof def ? val : def;
+    }
   }
-  out.videosPerRow = Math.min(out.videosPerRow, 8);
-  out.liveSkipSeconds = Math.max(1, Math.min(out.liveSkipSeconds, 600));
-  out.liveLongSkipSeconds = Math.max(1, Math.min(out.liveLongSkipSeconds, 3600));
-  out.liveEdgeMarginSeconds = Math.min(out.liveEdgeMarginSeconds, 30);
   return out;
 };
 
