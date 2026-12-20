@@ -66,3 +66,38 @@ test('reduceAnimations never touches the player', () => {
   assert.match(css, /animation-duration: 0s/);
   assert.match(css, /:not\(#movie_player \*\)/);
 });
+
+test('every Hide option is backed by its own layout rule', () => {
+  const { TF } = loadTF();
+  const hide = TF.schemaSections().find((s) => s.section === 'Hide');
+  for (const f of hide.fields) assert.ok(TF.LAYOUT_RULES[f.key], f.key);
+});
+
+test('hide rules match the elements they target and leave neighbors alone', () => {
+  const html = `<!doctype html><html><head></head><body>
+    <ytd-browse page-subtype="home"><ytd-rich-grid-renderer><div id="header" class="ytd-rich-grid-renderer"></div>
+      <div id="contents" class="ytd-rich-grid-renderer"></div></ytd-rich-grid-renderer></ytd-browse>
+    <ytd-browse page-subtype="channels"><ytd-rich-grid-renderer><div id="contents" class="ytd-rich-grid-renderer" data-t="other-grid"></div></ytd-rich-grid-renderer></ytd-browse>
+    <ytd-guide-section-renderer data-t="subs"><h3 id="guide-section-title"><a href="/feed/channels">Subscriptions</a></h3>
+      <ytd-guide-entry-renderer><a href="/@someone">x</a></ytd-guide-entry-renderer></ytd-guide-section-renderer>
+    <ytd-guide-section-renderer data-t="you"><ytd-guide-entry-renderer><a href="/feed/you">You</a></ytd-guide-entry-renderer>
+      <ytd-guide-entry-renderer><a href="/@me">Your channel</a></ytd-guide-entry-renderer></ytd-guide-section-renderer>
+    <ytd-guide-section-renderer data-t="more"><ytd-guide-entry-renderer><a href="https://music.youtube.com/">Music</a></ytd-guide-entry-renderer></ytd-guide-section-renderer>
+    <ytd-watch-flexy><div id="below"><ytd-watch-metadata><div id="owner" data-t="owner"></div><div id="actions" data-t="actions"></div>
+      <div id="description" data-t="desc"></div></ytd-watch-metadata></div></ytd-watch-flexy>
+    <ytd-rich-item-renderer data-t="mix"><a href="/watch?v=abc&list=RDabc&start_radio=1">Mix</a></ytd-rich-item-renderer>
+    <ytd-rich-item-renderer data-t="video"><a href="/watch?v=abc">Video</a></ytd-rich-item-renderer>
+  </body></html>`;
+  const { TF, window } = loadTF({ html });
+  const doc = window.document;
+  const shown = (sel) => window.getComputedStyle(doc.querySelector(sel)).display !== 'none';
+  const keys = ['hideHomeFeed', 'hideSubscriptions', 'hideMoreFromYouTube', 'hideChannelRow', 'hideActions', 'hideDescription', 'hideMixes'];
+  TF.injectStyle('t', TF.buildLayoutCss(TF.normalizeSettings(Object.fromEntries(keys.map((k) => [k, true])))));
+  assert.ok(!shown('ytd-browse[page-subtype="home"] #contents'), 'home feed');
+  assert.ok(shown('[data-t="other-grid"]'), 'other grids stay');
+  assert.ok(!shown('[data-t="subs"]'), 'subscriptions section');
+  assert.ok(shown('[data-t="you"]'), '"You" section stays');
+  assert.ok(!shown('[data-t="more"]'), 'More from YouTube');
+  for (const t of ['owner', 'actions', 'desc', 'mix']) assert.ok(!shown(`[data-t="${t}"]`), t);
+  assert.ok(shown('[data-t="video"]'), 'normal videos stay');
+});

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         UnYouTube Experience
 // @namespace    https://github.com/lucasvhol/unyoutube-experience
-// @version      0.4.1
+// @version      0.5.0
 // @description  Customizable YouTube layout on top of the native player, with full livestream rewind (DVR) controls.
 // @author       lucasvhol
 // @license      MIT
@@ -24,19 +24,38 @@ const TF = { ICON_URL: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACA
 /* core.js: settings store, DOM helpers, navigation hooks. */
 
 TF.DEFAULTS = Object.freeze({
-  // Look
+  // Hide: feeds and search
+  hideHomeFeed: false,
   hideShorts: false,
-  hideComments: false,
+  hideMixes: false,
+  hideSearchRecs: false,
+  // Hide: watch page
   hideRelated: false,
+  hideSidebar: false, // whole right column: related, playlist, chat
+  hideComments: false,
+  hideLiveChat: false,
+  hidePlaylist: false,
   hideEndCards: true,
+  hideVideoInfo: false, // everything below the player: title, channel, buttons, description
+  hideChannelRow: false,
+  hideActions: false,
+  hideDescription: false,
+  hideMerch: false,
+  hideFundraiser: false,
   disableAmbientMode: true,
+  // Hide: top bar and sidebar
+  hideTopBar: false,
+  hideNotifications: false,
+  hideSubscriptions: false,
+  hideExplore: false,
+  hideMoreFromYouTube: false,
+  // Look
   squareCorners: false, // thumbnails, buttons, chips
   squarePlayer: false,
   squareAvatars: false,
   siteFont: 'default', // TF.ENUMS.siteFont
   uiScale: 100, // percent, 80-130
   hideDoodles: false,
-  hideSearchRecs: false,
   topbarShadow: false,
   wideSearch: false,
   accentColor: '', // '' = YouTube red
@@ -59,6 +78,7 @@ TF.DEFAULTS = Object.freeze({
   shortsToWatch: false,
   preventIdle: false,
   theaterByDefault: false,
+  disableAutoplay: false,
   relatedSize: 'default', // TF.ENUMS.relatedSize
   classicSubscribe: false,
   // Live DVR
@@ -69,6 +89,7 @@ TF.DEFAULTS = Object.freeze({
   // Settings menu
   panelTheme: 'auto', // TF.ENUMS.panelTheme; auto follows YouTube's dark mode
   mastheadButton: true, // gear button in YouTube's top bar
+  gearOpens: 'quick', // TF.ENUMS.gearOpens
 });
 
 /** Allowed values for string settings (first entry is not necessarily the default). */
@@ -79,6 +100,7 @@ TF.ENUMS = Object.freeze({
   createButton: ['default', 'icon', 'hidden'],
   relatedSize: ['default', 'small', 'large'],
   panelTheme: ['auto', 'light', 'dark'],
+  gearOpens: ['quick', 'full'],
 });
 
 /** Numeric ranges [min, max]; out-of-range values are clamped. */
@@ -251,6 +273,43 @@ TF.LAYOUT_RULES = {
     ytd-search ytd-shelf-renderer, ytd-search ytd-horizontal-card-list-renderer,
     ytd-search ytd-reel-shelf-renderer, ytd-search grid-shelf-view-model { display: none !important; }`,
   hideRelated: `#secondary #related, ytd-watch-next-secondary-results-renderer { display: none !important; }`,
+  hideHomeFeed: `
+    ytd-browse[page-subtype="home"] #header.ytd-rich-grid-renderer,
+    ytd-browse[page-subtype="home"] #contents.ytd-rich-grid-renderer,
+    ytd-browse[page-subtype="home"] ytd-feed-filter-chip-bar-renderer { display: none !important; }`,
+  hideMixes: `
+    ytd-radio-renderer, ytd-compact-radio-renderer,
+    ytd-rich-item-renderer:has(a[href*="start_radio=1"]), ytd-compact-video-renderer:has(a[href*="start_radio=1"]),
+    ytd-video-renderer:has(a[href*="start_radio=1"]), yt-lockup-view-model:has(a[href*="start_radio=1"]) { display: none !important; }`,
+  hideSidebar: `ytd-watch-flexy #secondary.ytd-watch-flexy { display: none !important; }`,
+  hideLiveChat: `ytd-live-chat-frame#chat, ytd-watch-flexy #chat-container { display: none !important; }`,
+  hidePlaylist: `ytd-watch-flexy ytd-playlist-panel-renderer#playlist { display: none !important; }`,
+  hideVideoInfo: `ytd-watch-flexy #below ytd-watch-metadata { display: none !important; }`,
+  hideChannelRow: `ytd-watch-metadata #owner { display: none !important; }`,
+  hideActions: `ytd-watch-metadata #actions { display: none !important; }`,
+  hideDescription: `ytd-watch-metadata #description, ytd-watch-metadata #bottom-row { display: none !important; }`,
+  hideMerch: `
+    ytd-merch-shelf-renderer, ytd-ticket-shelf-renderer, ytd-offer-module-renderer,
+    ytd-watch-flexy #ticket-shelf, ytd-watch-flexy #offer-module { display: none !important; }`,
+  hideFundraiser: `ytd-donation-shelf-renderer, ytd-donation-unavailable-renderer { display: none !important; }`,
+  hideTopBar: `
+    #masthead-container.ytd-app { display: none !important; }
+    ytd-app { --ytd-masthead-height: 0px !important; --ytd-toolbar-height: 0px !important; }
+    ytd-page-manager#page-manager.ytd-app { margin-top: 0 !important; }`,
+  hideNotifications: `ytd-notification-topbar-button-renderer { display: none !important; }`,
+  hideSubscriptions: `
+    ytd-guide-entry-renderer:has(a[href="/feed/subscriptions"]), ytd-mini-guide-entry-renderer:has(a[href="/feed/subscriptions"]),
+    ytd-guide-section-renderer:has(#guide-section-title a[href="/feed/channels"]),
+    ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href="/feed/channels"]),
+    ytd-browse[page-subtype="subscriptions"] #primary { display: none !important; }`,
+  hideExplore: `
+    ytd-guide-section-renderer:has(a[href^="/feed/trending"]), ytd-guide-section-renderer:has(a[href="/feed/explore"]),
+    ytd-guide-section-renderer:has(a[href="/gaming"]), ytd-guide-section-renderer:has(a[href="/feed/storefront"]),
+    ytd-guide-entry-renderer:has(a[href^="/feed/trending"]), ytd-guide-entry-renderer:has(a[href="/feed/explore"]),
+    ytd-mini-guide-entry-renderer:has(a[href^="/feed/trending"]), ytd-mini-guide-entry-renderer:has(a[href="/feed/explore"]) { display: none !important; }`,
+  hideMoreFromYouTube: `
+    ytd-guide-section-renderer:has(a[href^="https://music.youtube.com"]),
+    ytd-guide-section-renderer:has(a[href^="https://www.youtubekids.com"]) { display: none !important; }`,
   hideEndCards: `.ytp-ce-element, .ytp-cards-teaser, .ytp-endscreen-content { display: none !important; }`,
   disableAmbientMode: `#cinematics, #cinematics-container { display: none !important; }`,
   squareCorners: `
@@ -644,12 +703,27 @@ TF.features = {
     }
   },
 
-  /** Per-video defaults: loop, theater mode. */
+  /** Video id we already switched autoplay off for; a user who turns it back on keeps it for that video. */
+  autoplayFor: '',
+
+  /** Turn off the player's "Autoplay next video" toggle once per video. YouTube remembers the choice itself. */
+  disableAutoplay() {
+    if (!TF.settings.disableAutoplay || !/^\/watch/.test(location.pathname)) return;
+    const id = new URLSearchParams(location.search).get('v') || '';
+    if (!id || id === this.autoplayFor) return;
+    const toggle = document.querySelector('#movie_player .ytp-autonav-toggle-button');
+    if (!toggle) return; // player controls not rendered yet; the next event retries
+    if (toggle.getAttribute('aria-checked') === 'true') (toggle.closest('button') || toggle).click();
+    this.autoplayFor = id;
+  },
+
+  /** Per-video defaults: loop, theater mode, autoplay off. */
   onVideo() {
     if (!/^\/watch/.test(location.pathname)) return;
     const s = TF.settings;
     const video = TF.getVideo();
     if (video && s.loopByDefault && !TF.isLiveNow()) video.loop = true;
+    TF.features.disableAutoplay();
 
     const id = new URLSearchParams(location.search).get('v') || '';
     if (!id || id === TF.features.appliedFor) return;
@@ -683,7 +757,7 @@ TF.features = {
     document.addEventListener('loadedmetadata', () => this.onVideo(), true);
     // The guide is rendered lazily when first opened.
     document.addEventListener('yt-guide-toggle', () => setTimeout(() => this.expandSubscriptions(), 300));
-    TF.onSettings(() => { this.syncLogoHref(); this.appliedFor = ''; this.onVideo(); this.expandSubscriptions(); });
+    TF.onSettings(() => { this.syncLogoHref(); this.appliedFor = ''; this.autoplayFor = ''; this.onVideo(); this.expandSubscriptions(); });
   },
 };
 
@@ -692,7 +766,10 @@ TF.features = {
 /** Settings a preset never touches: what content you hide and how live rewind behaves are personal choices. */
 TF.PRESET_KEEP = Object.freeze(['hideShorts', 'hideComments', 'hideRelated', 'liveDvr', 'liveSkipSeconds',
   'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'homeRedirect', 'logoTarget', 'loopByDefault', 'theaterByDefault',
-  'panelTheme', 'mastheadButton', 'hideSearchRecs', 'shortsToWatch', 'preventIdle']);
+  'panelTheme', 'mastheadButton', 'gearOpens', 'hideSearchRecs', 'shortsToWatch', 'preventIdle', 'disableAutoplay',
+  'hideHomeFeed', 'hideMixes', 'hideSidebar', 'hideLiveChat', 'hidePlaylist', 'hideVideoInfo', 'hideChannelRow',
+  'hideActions', 'hideDescription', 'hideMerch', 'hideFundraiser', 'hideTopBar', 'hideNotifications',
+  'hideSubscriptions', 'hideExplore', 'hideMoreFromYouTube']);
 
 TF.PRESETS = Object.freeze({
   modern: {
@@ -747,13 +824,32 @@ TF.presetSettings = function presetSettings(name, current) {
 
 TF.SETTINGS_SCHEMA = [
   { section: 'Hide', icon: 'hide' },
+  { heading: 'Feeds and search' },
+  { key: 'hideHomeFeed', label: 'Home feed', desc: 'Home shows an empty page instead of recommendations' },
   { key: 'hideShorts', label: 'Shorts', desc: 'Shelves, sidebar entry and search results' },
-  { key: 'hideComments', label: 'Comments' },
-  { key: 'hideRelated', label: 'Related videos sidebar' },
-  { key: 'hideEndCards', label: 'End screen and info cards' },
-  { key: 'disableAmbientMode', label: 'Ambient mode glow' },
-  { key: 'hideDoodles', label: 'Logo Doodles', desc: 'Always show the normal logo' },
+  { key: 'hideMixes', label: 'Mixes', desc: 'Auto-generated "Mix" playlists in feeds and related' },
   { key: 'hideSearchRecs', label: 'Recommendations in search results', desc: '"People also watched", "For you" and similar rows' },
+  { heading: 'Watch page' },
+  { key: 'hideRelated', label: 'Related videos' },
+  { key: 'hideSidebar', label: 'Whole right sidebar', desc: 'Related videos, playlist and chat' },
+  { key: 'hideComments', label: 'Comments' },
+  { key: 'hideLiveChat', label: 'Live chat' },
+  { key: 'hidePlaylist', label: 'Playlist panel' },
+  { key: 'hideEndCards', label: 'End screen and info cards' },
+  { key: 'hideVideoInfo', label: 'Everything below the player', desc: 'Title, channel, buttons and description' },
+  { key: 'hideChannelRow', label: 'Channel and Subscribe row' },
+  { key: 'hideActions', label: 'Like, Share and Save buttons' },
+  { key: 'hideDescription', label: 'Description' },
+  { key: 'hideMerch', label: 'Merch, tickets and offers' },
+  { key: 'hideFundraiser', label: 'Fundraisers' },
+  { key: 'disableAmbientMode', label: 'Ambient mode glow' },
+  { heading: 'Top bar and sidebar' },
+  { key: 'hideTopBar', label: 'Whole top bar', desc: 'Alt+U and Alt+Shift+U still open the menus' },
+  { key: 'hideNotifications', label: 'Notification bell' },
+  { key: 'hideSubscriptions', label: 'Subscriptions', desc: 'Sidebar entries and the Subscriptions feed' },
+  { key: 'hideExplore', label: 'Explore / Trending' },
+  { key: 'hideMoreFromYouTube', label: '"More from YouTube"' },
+  { key: 'hideDoodles', label: 'Logo Doodles', desc: 'Always show the normal logo' },
   { section: 'Look', icon: 'look' },
   { key: 'squareCorners', label: 'Square thumbnails, buttons and chips' },
   { key: 'squarePlayer', label: 'Square player corners' },
@@ -769,7 +865,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'topbarShadow', label: 'Shadow under the bar' },
   { key: 'wideSearch', label: 'Wider search box' },
   { key: 'logoTarget', label: 'Logo opens', type: 'select', options: [['home', 'Home'], ['subscriptions', 'Subscriptions'], ['history', 'History'], ['watchLater', 'Watch later']] },
-  { key: 'homeRedirect', label: 'Opening Home goes to', type: 'select', options: [['off', 'Home'], ['subscriptions', 'Subscriptions']] },
+  { key: 'homeRedirect', label: 'Opening Home goes to', type: 'select', options: [['off', 'Home'], ['subscriptions', 'Subscriptions']], quick: true },
   { key: 'createButton', label: 'Create button', type: 'select', options: [['default', 'Default'], ['icon', 'Icon'], ['hidden', 'Hidden']] },
   { key: 'hideVoiceSearch', label: 'Hide voice search' },
   { section: 'Sidebar', icon: 'sidebar' },
@@ -777,6 +873,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'expandSubscriptions', label: 'Auto-expand subscriptions' },
   { section: 'Watch page', icon: 'watch' },
   { key: 'theaterByDefault', label: 'Theater mode by default' },
+  { key: 'disableAutoplay', label: 'Turn off autoplay', desc: 'Switches off "Autoplay next video"', quick: true },
   { key: 'loopByDefault', label: 'Loop videos by default', desc: 'Not applied to live streams' },
   { key: 'shortsToWatch', label: 'Open Shorts in the normal player' },
   { key: 'preventIdle', label: 'Skip "Continue watching?" pauses' },
@@ -791,6 +888,7 @@ TF.SETTINGS_SCHEMA = [
   { section: 'Menu', icon: 'menu' },
   { key: 'panelTheme', label: 'Menu theme', type: 'select', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
   { key: 'mastheadButton', label: 'Gear button in the top bar', desc: 'Alt+U always opens this menu' },
+  { key: 'gearOpens', label: 'Gear button opens', type: 'select', options: [['quick', 'Quick menu'], ['full', 'All settings']], desc: 'Alt+Shift+U always opens the quick menu' },
 ];
 
 /**
@@ -831,19 +929,51 @@ TF.icon = function icon(name, size = 20) {
   return svg;
 };
 
-/** Schema grouped as [{ section, icon, fields: [...] }]. */
+/**
+ * Schema grouped as [{ section, icon, fields: [...], groups: [{ heading, fields }] }].
+ * `fields` is flat (search, reset); `groups` keeps optional sub-headings for display ('' = no heading).
+ */
 TF.schemaSections = function schemaSections() {
   const out = [];
   for (const f of TF.SETTINGS_SCHEMA) {
-    if (f.section) out.push({ section: f.section, icon: f.icon, fields: [] });
-    else out[out.length - 1].fields.push(f);
+    if (f.section) { out.push({ section: f.section, icon: f.icon, fields: [], groups: [{ heading: '', fields: [] }] }); continue; }
+    const cur = out[out.length - 1];
+    if (f.heading) { cur.groups.push({ heading: f.heading, fields: [] }); continue; }
+    cur.fields.push(f);
+    cur.groups[cur.groups.length - 1].fields.push(f);
   }
+  for (const s of out) s.groups = s.groups.filter((g) => g.fields.length);
   return out;
 };
 
 /** Resolve the menu theme: 'auto' follows YouTube's own dark mode (html[dark]). */
 TF.panelThemeFor = (setting, doc = document) =>
   setting === 'auto' ? (doc.documentElement.hasAttribute('dark') ? 'dark' : 'light') : setting;
+
+/** Color tokens shared by the settings dialog and the quick menu; `data-theme="dark"` on the element switches them. */
+TF.themeCss = (sel) => `
+  ${sel} {
+    --bg: #ffffff; --bg2: #f6f6f8; --bg3: #ececf0; --fg: #111114; --fg2: #5c5c66; --line: #e2e2e8;
+    --accent: #e5302f; --focus: #3b82f6; --shadow: 0 24px 64px rgba(0, 0, 0, .28);
+  }
+  ${sel}[data-theme="dark"] {
+    --bg: #18181b; --bg2: #202024; --bg3: #2b2b31; --fg: #f2f2f5; --fg2: #a1a1ab; --line: #34343b;
+    --accent: #ff4e45; --shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  }`;
+
+/** Switch and segmented-select styles, shared by both menus (TF.panel.renderControl builds them). */
+TF.CONTROLS_CSS = `
+  .switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0;
+    border-radius: 11px; background: var(--bg3); border: 1px solid var(--line); cursor: pointer; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s; }
+  .switch:checked { background: var(--accent); border-color: var(--accent); }
+  .switch:checked::after { transform: translateX(18px); }
+  .seg { display: inline-flex; flex: none; background: var(--bg3); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--fg2); font: inherit; font-size: 13px; padding: 5px 11px;
+    border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .seg button[aria-checked="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+`;
 
 TF.PANEL_CSS = `
   :host { all: initial; }
@@ -855,16 +985,11 @@ TF.PANEL_CSS = `
     animation: fade .12s ease-out;
   }
   @keyframes fade { from { opacity: 0; } }
+  ${TF.themeCss('.panel')}
   .panel {
-    --bg: #ffffff; --bg2: #f6f6f8; --bg3: #ececf0; --fg: #111114; --fg2: #5c5c66; --line: #e2e2e8;
-    --accent: #e5302f; --focus: #3b82f6; --shadow: 0 24px 64px rgba(0, 0, 0, .28);
     width: min(780px, 96vw); height: min(620px, 92vh); display: grid; grid-template-columns: 200px 1fr;
     grid-template-rows: auto 1fr; background: var(--bg); color: var(--fg); border-radius: 16px;
     box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line);
-  }
-  .panel[data-theme="dark"] {
-    --bg: #18181b; --bg2: #202024; --bg3: #2b2b31; --fg: #f2f2f5; --fg2: #a1a1ab; --line: #34343b;
-    --accent: #ff4e45; --shadow: 0 24px 64px rgba(0, 0, 0, .6);
   }
   header {
     grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px;
@@ -894,6 +1019,7 @@ TF.PANEL_CSS = `
   nav button[aria-selected="true"] .ico { color: var(--accent); }
   svg { display: block; }
   main { overflow-y: auto; padding: 8px 24px 24px; }
+  h3 { font-size: 13px; font-weight: 600; margin: 16px 0 0; color: var(--fg); }
   h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); margin: 18px 0 6px; }
   .row {
     display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 0;
@@ -903,16 +1029,7 @@ TF.PANEL_CSS = `
   .label { display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
   .desc { color: var(--fg2); font-size: 12.5px; }
   .empty { color: var(--fg2); padding: 24px 0; text-align: center; }
-  .switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0;
-    border-radius: 11px; background: var(--bg3); border: 1px solid var(--line); cursor: pointer; transition: background .15s; }
-  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s; }
-  .switch:checked { background: var(--accent); border-color: var(--accent); }
-  .switch:checked::after { transform: translateX(18px); }
-  .seg { display: inline-flex; flex: none; background: var(--bg3); border-radius: 10px; padding: 3px; gap: 2px; }
-  .seg button { border: 0; background: transparent; color: var(--fg2); font: inherit; font-size: 13px; padding: 5px 11px;
-    border-radius: 8px; cursor: pointer; white-space: nowrap; }
-  .seg button[aria-checked="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  ${TF.CONTROLS_CSS}
   .range { display: flex; align-items: center; gap: 10px; flex: none; }
   .range input { width: 160px; accent-color: var(--accent); }
   .range output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--fg2); }
@@ -1091,7 +1208,11 @@ TF.panel = {
     }
     const s = TF.schemaSections().find((x) => x.section === this.tab);
     if (!s) return;
-    main.append(TF.el('h2', { text: s.section }), ...s.fields.map((f) => this.renderField(f)));
+    main.append(TF.el('h2', { text: s.section }));
+    for (const g of s.groups) {
+      if (g.heading) main.append(TF.el('h3', { text: g.heading }));
+      main.append(...g.fields.map((f) => this.renderField(f)));
+    }
     main.append(TF.el('footer', {}, [TF.el('button', {
       class: 'btn', text: `Reset ${s.section.toLowerCase()}`, 'data-action': 'reset-section',
       onclick: () => TF.saveSettings(Object.fromEntries(s.fields.map((f) => [f.key, TF.DEFAULTS[f.key]]))),
@@ -1199,10 +1320,11 @@ TF.panel = {
     path.setAttribute('d', 'M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.4-2.9a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z');
     svg.append(path);
     const btn = TF.el('button', {
-      id: 'unyt-gear', title: 'UnYouTube settings (Alt+U)', 'aria-label': 'UnYouTube settings',
+      id: 'unyt-gear', title: 'UnYouTube (Alt+Shift+U quick menu, Alt+U all settings)', 'aria-label': 'UnYouTube settings',
+      'aria-haspopup': 'dialog',
       style: 'width:40px;height:40px;margin-right:8px;border:0;border-radius:50%;background:transparent;'
         + 'color:var(--yt-spec-text-primary,#0f0f0f);cursor:pointer;display:inline-grid;place-items:center;',
-      onclick: () => this.open(),
+      onclick: () => { if (TF.settings.gearOpens === 'full') this.toggle(); else TF.quickMenu.toggle(btn); },
       onmouseenter: (e) => { e.currentTarget.style.background = 'var(--yt-spec-badge-chip-background,rgba(0,0,0,.05))'; },
       onmouseleave: (e) => { e.currentTarget.style.background = 'transparent'; },
     }, [svg]);
@@ -1211,13 +1333,16 @@ TF.panel = {
 
   init() {
     try {
-      if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('UnYouTube settings', () => TF.panel.open());
+      if (typeof GM_registerMenuCommand === 'function') {
+        GM_registerMenuCommand('UnYouTube settings', () => TF.panel.open());
+        GM_registerMenuCommand('UnYouTube quick menu', () => TF.quickMenu.open());
+      }
     } catch (_) { /* manager without menu support */ }
     document.addEventListener('keydown', (e) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) {
-        e.preventDefault();
-        TF.panel.toggle();
-      }
+      if (!e.altKey || e.ctrlKey || e.metaKey || !(e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) return;
+      e.preventDefault();
+      if (e.shiftKey) TF.quickMenu.toggle();
+      else { TF.quickMenu.close(); TF.panel.toggle(); }
     }, true);
     TF.onSettings(() => { this.syncMastheadButton(); if (this.isOpen()) this.refreshValues(); });
     TF.onNavigate(() => this.syncMastheadButton());
@@ -1227,6 +1352,158 @@ TF.panel = {
       this.syncMastheadButton();
       if (document.getElementById('unyt-gear') || !TF.settings.mastheadButton || ++tries > 20) clearInterval(retry);
     }, 500);
+  },
+};
+
+/* quick-menu.js: compact popover of on/off toggles (gear button or Alt+Shift+U).
+ *
+ * Shows every option of the settings dialog's Hide tab plus fields marked `quick: true`, in a two-column grid that
+ * fits on screen without scrolling on a normal laptop. Presets, look tweaks and live settings stay in the dialog.
+ * Reuses TF.panel.renderControl, so both menus save and render controls the same way.
+ */
+
+/** Quick menu groups: [{ heading, fields }]. Pure (unit-tested). */
+TF.quickGroups = function quickGroups() {
+  const groups = [];
+  for (const s of TF.schemaSections()) {
+    if (s.section === 'Hide') groups.push(...s.groups.map((g) => ({ heading: g.heading || 'Hide', fields: g.fields })));
+  }
+  const extra = TF.SETTINGS_SCHEMA.filter((f) => f.quick);
+  if (extra.length) groups.push({ heading: 'Behavior', fields: extra });
+  return groups;
+};
+
+TF.QUICK_CSS = `
+  :host { all: initial; }
+  * { box-sizing: border-box; }
+  ${TF.themeCss('.quick')}
+  .quick {
+    position: fixed; top: 56px; right: 16px; z-index: 2147483000; width: min(600px, calc(100vw - 32px));
+    max-height: calc(100vh - 72px); display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+    font: 13px/1.35 Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif; animation: pop .1s ease-out;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px); } }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+  .logo { width: 20px; height: 20px; flex: none; }
+  h1 { flex: 1; font-size: 14px; font-weight: 600; margin: 0; }
+  .btn { border: 1px solid var(--line); background: var(--bg2); color: var(--fg); font: inherit; padding: 4px 12px;
+    border-radius: 14px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--bg3); }
+  .icon-btn { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--fg2);
+    cursor: pointer; display: grid; place-items: center; }
+  .icon-btn:hover { background: var(--bg3); color: var(--fg); }
+  svg { display: block; }
+  .body { overflow-y: auto; padding: 2px 14px 12px; }
+  h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); margin: 10px 0 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; min-height: 30px; }
+  .row.wide { grid-column: 1 / -1; }
+  label { cursor: pointer; min-width: 0; }
+  ${TF.CONTROLS_CSS}
+  .switch { width: 32px; height: 18px; border-radius: 9px; }
+  .switch::after { width: 12px; height: 12px; }
+  .switch:checked::after { transform: translateX(14px); }
+  .seg button { font-size: 12px; padding: 3px 9px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+`;
+
+TF.quickMenu = {
+  host: null,
+  anchor: null,
+  returnFocus: null,
+
+  isOpen() { return !!(this.host && this.host.isConnected); },
+
+  get root() { return this.host ? this.host.shadowRoot : null; },
+
+  /** anchor: the element that opened the menu (gear); clicks on it toggle instead of counting as "outside". */
+  open(anchor = null) {
+    if (this.isOpen()) return;
+    TF.panel.close();
+    this.anchor = anchor;
+    this.returnFocus = document.activeElement;
+    this.host = TF.el('div', { id: 'unyt-quick-host' });
+    const root = this.host.attachShadow({ mode: 'open' });
+    root.append(TF.el('style', { text: TF.QUICK_CSS }));
+    const box = TF.el('div', {
+      class: 'quick', role: 'dialog', 'aria-label': 'UnYouTube quick menu', 'data-theme': TF.panelThemeFor(TF.settings.panelTheme),
+    }, [
+      TF.el('header', {}, [
+        TF.ICON_URL ? TF.el('img', { class: 'logo', src: TF.ICON_URL, alt: '', width: '20', height: '20', draggable: 'false' }) : null,
+        TF.el('h1', { text: 'UnYouTube' }),
+        TF.el('button', { class: 'btn', text: 'All settings', 'data-action': 'all-settings', title: 'Alt+U', onclick: () => { this.close(); TF.panel.open(); } }),
+        TF.el('button', { class: 'icon-btn', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => this.close() }, [TF.icon('close', 16)]),
+      ]),
+      TF.el('div', { class: 'body' }),
+    ]);
+    // Keep YouTube's global hotkeys from firing while the menu has focus.
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+      box.addEventListener(type, (e) => {
+        if (type === 'keydown' && e.key === 'Escape') { e.preventDefault(); this.close(); }
+        e.stopPropagation();
+      });
+    }
+    root.append(box);
+    (document.body || document.documentElement).append(this.host);
+    this.render();
+    document.addEventListener('pointerdown', this.onOutside, true);
+    const first = root.querySelector('.body input, .body button');
+    if (first) first.focus();
+  },
+
+  close() {
+    if (!this.isOpen()) return;
+    document.removeEventListener('pointerdown', this.onOutside, true);
+    this.host.remove();
+    this.host = null;
+    if (this.returnFocus && this.returnFocus.isConnected && typeof this.returnFocus.focus === 'function') this.returnFocus.focus();
+  },
+
+  toggle(anchor = null) { if (this.isOpen()) this.close(); else this.open(anchor); },
+
+  /** Arrow function so it can be added and removed as a listener. */
+  onOutside: (e) => {
+    const m = TF.quickMenu;
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
+    if (path.includes(m.host) || (m.anchor && path.includes(m.anchor))) return;
+    m.close();
+  },
+
+  render() {
+    const body = this.root.querySelector('.body');
+    body.replaceChildren();
+    for (const g of TF.quickGroups()) {
+      body.append(TF.el('h2', { text: g.heading }), TF.el('div', { class: 'grid' }, g.fields.map((f) => {
+        const id = `unyq-${f.key}`;
+        return TF.el('div', { class: f.type === 'select' ? 'row wide' : 'row', 'data-key': f.key, title: f.desc || null }, [
+          TF.el('label', { for: id, text: f.label }),
+          TF.panel.renderControl(f, id),
+        ]);
+      })));
+    }
+  },
+
+  /** Re-render after a settings change (this menu, another tab or the dialog), keeping focus and scroll. */
+  refresh() {
+    const root = this.root;
+    const body = root.querySelector('.body');
+    const scroll = body.scrollTop;
+    const active = root.activeElement;
+    const row = active && active.closest ? active.closest('[data-key]') : null;
+    const value = active && active.dataset ? active.dataset.value : '';
+    root.querySelector('.quick').dataset.theme = TF.panelThemeFor(TF.settings.panelTheme);
+    this.render();
+    body.scrollTop = scroll;
+    if (!row) return;
+    const target = root.querySelector(`[data-key="${row.dataset.key}"] ${value ? `[data-value="${value}"]` : 'input'}`);
+    if (target) target.focus();
+  },
+
+  init() {
+    TF.onSettings(() => { if (this.isOpen()) this.refresh(); });
   },
 };
 
@@ -1243,6 +1520,7 @@ TF.main = function main() {
     () => TF.features.init(),
     () => TF.liveDvr.init(),
     () => TF.panel.init(),
+    () => TF.quickMenu.init(),
   ];
   for (const step of steps) {
     try { step(); } catch (e) { console.error('[UnYouTube]', e); }

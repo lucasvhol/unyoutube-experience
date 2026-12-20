@@ -6,13 +6,32 @@
 
 TF.SETTINGS_SCHEMA = [
   { section: 'Hide', icon: 'hide' },
+  { heading: 'Feeds and search' },
+  { key: 'hideHomeFeed', label: 'Home feed', desc: 'Home shows an empty page instead of recommendations' },
   { key: 'hideShorts', label: 'Shorts', desc: 'Shelves, sidebar entry and search results' },
-  { key: 'hideComments', label: 'Comments' },
-  { key: 'hideRelated', label: 'Related videos sidebar' },
-  { key: 'hideEndCards', label: 'End screen and info cards' },
-  { key: 'disableAmbientMode', label: 'Ambient mode glow' },
-  { key: 'hideDoodles', label: 'Logo Doodles', desc: 'Always show the normal logo' },
+  { key: 'hideMixes', label: 'Mixes', desc: 'Auto-generated "Mix" playlists in feeds and related' },
   { key: 'hideSearchRecs', label: 'Recommendations in search results', desc: '"People also watched", "For you" and similar rows' },
+  { heading: 'Watch page' },
+  { key: 'hideRelated', label: 'Related videos' },
+  { key: 'hideSidebar', label: 'Whole right sidebar', desc: 'Related videos, playlist and chat' },
+  { key: 'hideComments', label: 'Comments' },
+  { key: 'hideLiveChat', label: 'Live chat' },
+  { key: 'hidePlaylist', label: 'Playlist panel' },
+  { key: 'hideEndCards', label: 'End screen and info cards' },
+  { key: 'hideVideoInfo', label: 'Everything below the player', desc: 'Title, channel, buttons and description' },
+  { key: 'hideChannelRow', label: 'Channel and Subscribe row' },
+  { key: 'hideActions', label: 'Like, Share and Save buttons' },
+  { key: 'hideDescription', label: 'Description' },
+  { key: 'hideMerch', label: 'Merch, tickets and offers' },
+  { key: 'hideFundraiser', label: 'Fundraisers' },
+  { key: 'disableAmbientMode', label: 'Ambient mode glow' },
+  { heading: 'Top bar and sidebar' },
+  { key: 'hideTopBar', label: 'Whole top bar', desc: 'Alt+U and Alt+Shift+U still open the menus' },
+  { key: 'hideNotifications', label: 'Notification bell' },
+  { key: 'hideSubscriptions', label: 'Subscriptions', desc: 'Sidebar entries and the Subscriptions feed' },
+  { key: 'hideExplore', label: 'Explore / Trending' },
+  { key: 'hideMoreFromYouTube', label: '"More from YouTube"' },
+  { key: 'hideDoodles', label: 'Logo Doodles', desc: 'Always show the normal logo' },
   { section: 'Look', icon: 'look' },
   { key: 'squareCorners', label: 'Square thumbnails, buttons and chips' },
   { key: 'squarePlayer', label: 'Square player corners' },
@@ -28,7 +47,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'topbarShadow', label: 'Shadow under the bar' },
   { key: 'wideSearch', label: 'Wider search box' },
   { key: 'logoTarget', label: 'Logo opens', type: 'select', options: [['home', 'Home'], ['subscriptions', 'Subscriptions'], ['history', 'History'], ['watchLater', 'Watch later']] },
-  { key: 'homeRedirect', label: 'Opening Home goes to', type: 'select', options: [['off', 'Home'], ['subscriptions', 'Subscriptions']] },
+  { key: 'homeRedirect', label: 'Opening Home goes to', type: 'select', options: [['off', 'Home'], ['subscriptions', 'Subscriptions']], quick: true },
   { key: 'createButton', label: 'Create button', type: 'select', options: [['default', 'Default'], ['icon', 'Icon'], ['hidden', 'Hidden']] },
   { key: 'hideVoiceSearch', label: 'Hide voice search' },
   { section: 'Sidebar', icon: 'sidebar' },
@@ -36,6 +55,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'expandSubscriptions', label: 'Auto-expand subscriptions' },
   { section: 'Watch page', icon: 'watch' },
   { key: 'theaterByDefault', label: 'Theater mode by default' },
+  { key: 'disableAutoplay', label: 'Turn off autoplay', desc: 'Switches off "Autoplay next video"', quick: true },
   { key: 'loopByDefault', label: 'Loop videos by default', desc: 'Not applied to live streams' },
   { key: 'shortsToWatch', label: 'Open Shorts in the normal player' },
   { key: 'preventIdle', label: 'Skip "Continue watching?" pauses' },
@@ -50,6 +70,7 @@ TF.SETTINGS_SCHEMA = [
   { section: 'Menu', icon: 'menu' },
   { key: 'panelTheme', label: 'Menu theme', type: 'select', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
   { key: 'mastheadButton', label: 'Gear button in the top bar', desc: 'Alt+U always opens this menu' },
+  { key: 'gearOpens', label: 'Gear button opens', type: 'select', options: [['quick', 'Quick menu'], ['full', 'All settings']], desc: 'Alt+Shift+U always opens the quick menu' },
 ];
 
 /**
@@ -90,19 +111,51 @@ TF.icon = function icon(name, size = 20) {
   return svg;
 };
 
-/** Schema grouped as [{ section, icon, fields: [...] }]. */
+/**
+ * Schema grouped as [{ section, icon, fields: [...], groups: [{ heading, fields }] }].
+ * `fields` is flat (search, reset); `groups` keeps optional sub-headings for display ('' = no heading).
+ */
 TF.schemaSections = function schemaSections() {
   const out = [];
   for (const f of TF.SETTINGS_SCHEMA) {
-    if (f.section) out.push({ section: f.section, icon: f.icon, fields: [] });
-    else out[out.length - 1].fields.push(f);
+    if (f.section) { out.push({ section: f.section, icon: f.icon, fields: [], groups: [{ heading: '', fields: [] }] }); continue; }
+    const cur = out[out.length - 1];
+    if (f.heading) { cur.groups.push({ heading: f.heading, fields: [] }); continue; }
+    cur.fields.push(f);
+    cur.groups[cur.groups.length - 1].fields.push(f);
   }
+  for (const s of out) s.groups = s.groups.filter((g) => g.fields.length);
   return out;
 };
 
 /** Resolve the menu theme: 'auto' follows YouTube's own dark mode (html[dark]). */
 TF.panelThemeFor = (setting, doc = document) =>
   setting === 'auto' ? (doc.documentElement.hasAttribute('dark') ? 'dark' : 'light') : setting;
+
+/** Color tokens shared by the settings dialog and the quick menu; `data-theme="dark"` on the element switches them. */
+TF.themeCss = (sel) => `
+  ${sel} {
+    --bg: #ffffff; --bg2: #f6f6f8; --bg3: #ececf0; --fg: #111114; --fg2: #5c5c66; --line: #e2e2e8;
+    --accent: #e5302f; --focus: #3b82f6; --shadow: 0 24px 64px rgba(0, 0, 0, .28);
+  }
+  ${sel}[data-theme="dark"] {
+    --bg: #18181b; --bg2: #202024; --bg3: #2b2b31; --fg: #f2f2f5; --fg2: #a1a1ab; --line: #34343b;
+    --accent: #ff4e45; --shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  }`;
+
+/** Switch and segmented-select styles, shared by both menus (TF.panel.renderControl builds them). */
+TF.CONTROLS_CSS = `
+  .switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0;
+    border-radius: 11px; background: var(--bg3); border: 1px solid var(--line); cursor: pointer; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s; }
+  .switch:checked { background: var(--accent); border-color: var(--accent); }
+  .switch:checked::after { transform: translateX(18px); }
+  .seg { display: inline-flex; flex: none; background: var(--bg3); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--fg2); font: inherit; font-size: 13px; padding: 5px 11px;
+    border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .seg button[aria-checked="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+`;
 
 TF.PANEL_CSS = `
   :host { all: initial; }
@@ -114,16 +167,11 @@ TF.PANEL_CSS = `
     animation: fade .12s ease-out;
   }
   @keyframes fade { from { opacity: 0; } }
+  ${TF.themeCss('.panel')}
   .panel {
-    --bg: #ffffff; --bg2: #f6f6f8; --bg3: #ececf0; --fg: #111114; --fg2: #5c5c66; --line: #e2e2e8;
-    --accent: #e5302f; --focus: #3b82f6; --shadow: 0 24px 64px rgba(0, 0, 0, .28);
     width: min(780px, 96vw); height: min(620px, 92vh); display: grid; grid-template-columns: 200px 1fr;
     grid-template-rows: auto 1fr; background: var(--bg); color: var(--fg); border-radius: 16px;
     box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line);
-  }
-  .panel[data-theme="dark"] {
-    --bg: #18181b; --bg2: #202024; --bg3: #2b2b31; --fg: #f2f2f5; --fg2: #a1a1ab; --line: #34343b;
-    --accent: #ff4e45; --shadow: 0 24px 64px rgba(0, 0, 0, .6);
   }
   header {
     grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px;
@@ -153,6 +201,7 @@ TF.PANEL_CSS = `
   nav button[aria-selected="true"] .ico { color: var(--accent); }
   svg { display: block; }
   main { overflow-y: auto; padding: 8px 24px 24px; }
+  h3 { font-size: 13px; font-weight: 600; margin: 16px 0 0; color: var(--fg); }
   h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); margin: 18px 0 6px; }
   .row {
     display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 0;
@@ -162,16 +211,7 @@ TF.PANEL_CSS = `
   .label { display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
   .desc { color: var(--fg2); font-size: 12.5px; }
   .empty { color: var(--fg2); padding: 24px 0; text-align: center; }
-  .switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0;
-    border-radius: 11px; background: var(--bg3); border: 1px solid var(--line); cursor: pointer; transition: background .15s; }
-  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s; }
-  .switch:checked { background: var(--accent); border-color: var(--accent); }
-  .switch:checked::after { transform: translateX(18px); }
-  .seg { display: inline-flex; flex: none; background: var(--bg3); border-radius: 10px; padding: 3px; gap: 2px; }
-  .seg button { border: 0; background: transparent; color: var(--fg2); font: inherit; font-size: 13px; padding: 5px 11px;
-    border-radius: 8px; cursor: pointer; white-space: nowrap; }
-  .seg button[aria-checked="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  ${TF.CONTROLS_CSS}
   .range { display: flex; align-items: center; gap: 10px; flex: none; }
   .range input { width: 160px; accent-color: var(--accent); }
   .range output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--fg2); }
@@ -350,7 +390,11 @@ TF.panel = {
     }
     const s = TF.schemaSections().find((x) => x.section === this.tab);
     if (!s) return;
-    main.append(TF.el('h2', { text: s.section }), ...s.fields.map((f) => this.renderField(f)));
+    main.append(TF.el('h2', { text: s.section }));
+    for (const g of s.groups) {
+      if (g.heading) main.append(TF.el('h3', { text: g.heading }));
+      main.append(...g.fields.map((f) => this.renderField(f)));
+    }
     main.append(TF.el('footer', {}, [TF.el('button', {
       class: 'btn', text: `Reset ${s.section.toLowerCase()}`, 'data-action': 'reset-section',
       onclick: () => TF.saveSettings(Object.fromEntries(s.fields.map((f) => [f.key, TF.DEFAULTS[f.key]]))),
@@ -458,10 +502,11 @@ TF.panel = {
     path.setAttribute('d', 'M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.4-2.9a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z');
     svg.append(path);
     const btn = TF.el('button', {
-      id: 'unyt-gear', title: 'UnYouTube settings (Alt+U)', 'aria-label': 'UnYouTube settings',
+      id: 'unyt-gear', title: 'UnYouTube (Alt+Shift+U quick menu, Alt+U all settings)', 'aria-label': 'UnYouTube settings',
+      'aria-haspopup': 'dialog',
       style: 'width:40px;height:40px;margin-right:8px;border:0;border-radius:50%;background:transparent;'
         + 'color:var(--yt-spec-text-primary,#0f0f0f);cursor:pointer;display:inline-grid;place-items:center;',
-      onclick: () => this.open(),
+      onclick: () => { if (TF.settings.gearOpens === 'full') this.toggle(); else TF.quickMenu.toggle(btn); },
       onmouseenter: (e) => { e.currentTarget.style.background = 'var(--yt-spec-badge-chip-background,rgba(0,0,0,.05))'; },
       onmouseleave: (e) => { e.currentTarget.style.background = 'transparent'; },
     }, [svg]);
@@ -470,13 +515,16 @@ TF.panel = {
 
   init() {
     try {
-      if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('UnYouTube settings', () => TF.panel.open());
+      if (typeof GM_registerMenuCommand === 'function') {
+        GM_registerMenuCommand('UnYouTube settings', () => TF.panel.open());
+        GM_registerMenuCommand('UnYouTube quick menu', () => TF.quickMenu.open());
+      }
     } catch (_) { /* manager without menu support */ }
     document.addEventListener('keydown', (e) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) {
-        e.preventDefault();
-        TF.panel.toggle();
-      }
+      if (!e.altKey || e.ctrlKey || e.metaKey || !(e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) return;
+      e.preventDefault();
+      if (e.shiftKey) TF.quickMenu.toggle();
+      else { TF.quickMenu.close(); TF.panel.toggle(); }
     }, true);
     TF.onSettings(() => { this.syncMastheadButton(); if (this.isOpen()) this.refreshValues(); });
     TF.onNavigate(() => this.syncMastheadButton());

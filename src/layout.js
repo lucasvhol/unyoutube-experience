@@ -15,6 +15,43 @@ TF.LAYOUT_RULES = {
     ytd-search ytd-shelf-renderer, ytd-search ytd-horizontal-card-list-renderer,
     ytd-search ytd-reel-shelf-renderer, ytd-search grid-shelf-view-model { display: none !important; }`,
   hideRelated: `#secondary #related, ytd-watch-next-secondary-results-renderer { display: none !important; }`,
+  hideHomeFeed: `
+    ytd-browse[page-subtype="home"] #header.ytd-rich-grid-renderer,
+    ytd-browse[page-subtype="home"] #contents.ytd-rich-grid-renderer,
+    ytd-browse[page-subtype="home"] ytd-feed-filter-chip-bar-renderer { display: none !important; }`,
+  hideMixes: `
+    ytd-radio-renderer, ytd-compact-radio-renderer,
+    ytd-rich-item-renderer:has(a[href*="start_radio=1"]), ytd-compact-video-renderer:has(a[href*="start_radio=1"]),
+    ytd-video-renderer:has(a[href*="start_radio=1"]), yt-lockup-view-model:has(a[href*="start_radio=1"]) { display: none !important; }`,
+  hideSidebar: `ytd-watch-flexy #secondary.ytd-watch-flexy { display: none !important; }`,
+  hideLiveChat: `ytd-live-chat-frame#chat, ytd-watch-flexy #chat-container { display: none !important; }`,
+  hidePlaylist: `ytd-watch-flexy ytd-playlist-panel-renderer#playlist { display: none !important; }`,
+  hideVideoInfo: `ytd-watch-flexy #below ytd-watch-metadata { display: none !important; }`,
+  hideChannelRow: `ytd-watch-metadata #owner { display: none !important; }`,
+  hideActions: `ytd-watch-metadata #actions { display: none !important; }`,
+  hideDescription: `ytd-watch-metadata #description, ytd-watch-metadata #bottom-row { display: none !important; }`,
+  hideMerch: `
+    ytd-merch-shelf-renderer, ytd-ticket-shelf-renderer, ytd-offer-module-renderer,
+    ytd-watch-flexy #ticket-shelf, ytd-watch-flexy #offer-module { display: none !important; }`,
+  hideFundraiser: `ytd-donation-shelf-renderer, ytd-donation-unavailable-renderer { display: none !important; }`,
+  hideTopBar: `
+    #masthead-container.ytd-app { display: none !important; }
+    ytd-app { --ytd-masthead-height: 0px !important; --ytd-toolbar-height: 0px !important; }
+    ytd-page-manager#page-manager.ytd-app { margin-top: 0 !important; }`,
+  hideNotifications: `ytd-notification-topbar-button-renderer { display: none !important; }`,
+  hideSubscriptions: `
+    ytd-guide-entry-renderer:has(a[href="/feed/subscriptions"]), ytd-mini-guide-entry-renderer:has(a[href="/feed/subscriptions"]),
+    ytd-guide-section-renderer:has(#guide-section-title a[href="/feed/channels"]),
+    ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href="/feed/channels"]),
+    ytd-browse[page-subtype="subscriptions"] #primary { display: none !important; }`,
+  hideExplore: `
+    ytd-guide-section-renderer:has(a[href^="/feed/trending"]), ytd-guide-section-renderer:has(a[href="/feed/explore"]),
+    ytd-guide-section-renderer:has(a[href="/gaming"]), ytd-guide-section-renderer:has(a[href="/feed/storefront"]),
+    ytd-guide-entry-renderer:has(a[href^="/feed/trending"]), ytd-guide-entry-renderer:has(a[href="/feed/explore"]),
+    ytd-mini-guide-entry-renderer:has(a[href^="/feed/trending"]), ytd-mini-guide-entry-renderer:has(a[href="/feed/explore"]) { display: none !important; }`,
+  hideMoreFromYouTube: `
+    ytd-guide-section-renderer:has(a[href^="https://music.youtube.com"]),
+    ytd-guide-section-renderer:has(a[href^="https://www.youtubekids.com"]) { display: none !important; }`,
   hideEndCards: `.ytp-ce-element, .ytp-cards-teaser, .ytp-endscreen-content { display: none !important; }`,
   disableAmbientMode: `#cinematics, #cinematics-container { display: none !important; }`,
   squareCorners: `

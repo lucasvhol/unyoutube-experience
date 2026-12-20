@@ -18,12 +18,24 @@ function openPanel(opts) {
 
 test('schema covers every setting exactly once', () => {
   const { TF } = loadTF();
-  const keys = TF.SETTINGS_SCHEMA.filter((f) => !f.section).map((f) => f.key);
+  const keys = TF.SETTINGS_SCHEMA.filter((f) => f.key).map((f) => f.key);
   assert.equal(new Set(keys).size, keys.length, 'no duplicates');
   assert.deepEqual([...keys].sort(), [...Object.keys(TF.DEFAULTS)].sort());
   for (const f of TF.SETTINGS_SCHEMA.filter((x) => x.type === 'select')) {
     assert.deepEqual([...f.options.map(([v]) => v)].sort(), [...TF.ENUMS[f.key]].sort(), f.key);
   }
+});
+
+test('Hide tab shows sub-headings; search still finds grouped options', () => {
+  const { TF, $, $$, tab, window } = openPanel();
+  tab('Hide');
+  assert.deepEqual($$('main h3').map((h) => h.textContent), ['Feeds and search', 'Watch page', 'Top bar and sidebar']);
+  const hide = TF.schemaSections().find((s) => s.section === 'Hide');
+  assert.equal($$('main .row').length, hide.fields.length);
+  const search = $('.search');
+  search.value = 'live chat';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.deepEqual($$('main .row').map((r) => r.dataset.key), ['hideLiveChat']);
 });
 
 test('opens in a shadow root with tabs, presets first, search focused', () => {
@@ -142,6 +154,7 @@ test('Alt+U toggles; masthead gear follows its setting', () => {
   TF.panel.syncMastheadButton();
   const gear = window.document.getElementById('unyt-gear');
   assert.ok(gear);
+  TF.saveSettings({ gearOpens: 'full' });
   gear.click();
   assert.ok(TF.panel.isOpen());
   window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'u', altKey: true, bubbles: true }));
