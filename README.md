@@ -34,11 +34,11 @@ Every option is pure CSS applied at `document-start` (no flash of the default la
 | Group | Options |
 | --- | --- |
 | Presets | **Modern clean**, **2017 Material-ish**, **2013 Classic-ish**: one click sets the look options below. They approximate an era's look; they are not recreations. What you hide, redirects and live settings are kept. |
-| Hide | Shorts, comments, related videos, end-screen cards, ambient-mode glow, logo Doodles |
-| Look | Square thumbnails/buttons, square player, square avatars, site font (Roboto / Arial), UI scale, videos per row, progress-bar color, classic loading spinner |
+| Hide | Shorts, comments, related videos, end-screen cards, ambient-mode glow, logo Doodles, recommendation rows in search results |
+| Look | Square thumbnails/buttons, square player, square avatars, site font (Roboto / Arial), UI scale, videos per row, progress-bar color, classic loading spinner, reduce animations (player untouched) |
 | Top bar | Compact height, shadow, wider search, logo target (Home / Subscriptions / History / Watch later, *JS*), Home → Subscriptions redirect (*JS*), Create button (default / icon / hidden), hide voice search |
 | Sidebar | Hide the collapsed icon sidebar, auto-expand subscriptions (*JS*) |
-| Watch page | Theater mode by default (*JS*), loop by default (*JS*), related thumbnail size, classic red Subscribe button, hide Cast button |
+| Watch page | Theater mode by default (*JS*), loop by default (*JS*), open Shorts in the normal player (*JS*), skip "Continue watching?" pauses (*JS*), related thumbnail size, classic red Subscribe button, hide Cast button |
 
 StarTube features that need the V3 client (old player builds, watch4 to watch8 page layouts, Channels3) are out of scope: they replace YouTube's page and player, and that is what breaks live rewind.
 
@@ -59,7 +59,7 @@ The DOM is built with `createElement` only: YouTube enforces Trusted Types, so `
 
 ## Credits
 
-Layout ideas from [StarTube](https://github.com/lightbeam24/StarTube) by lightbeam24, MIT License. No StarTube code is included.
+Layout ideas from [StarTube](https://github.com/lightbeam24/StarTube) by lightbeam24 (MIT) and [YouTube Classic](https://codeberg.org/adamlui/youtube-classic) by Adam Lui and Magma_Craft (MIT). No code from either is included.
 
 ## Compatibility
 

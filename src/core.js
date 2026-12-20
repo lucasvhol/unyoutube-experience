@@ -13,10 +13,12 @@ TF.DEFAULTS = Object.freeze({
   siteFont: 'default', // TF.ENUMS.siteFont
   uiScale: 100, // percent, 80-130
   hideDoodles: false,
+  hideSearchRecs: false,
   topbarShadow: false,
   wideSearch: false,
   accentColor: '', // '' = YouTube red
   classicSpinner: false,
+  reduceAnimations: false,
   // Top bar
   compactMasthead: false,
   logoTarget: 'home', // TF.ENUMS.logoTarget
@@ -31,6 +33,8 @@ TF.DEFAULTS = Object.freeze({
   videosPerRow: 0, // 0 = YouTube default
   // Watch page
   loopByDefault: false,
+  shortsToWatch: false,
+  preventIdle: false,
   theaterByDefault: false,
   relatedSize: 'default', // TF.ENUMS.relatedSize
   classicSubscribe: false,
