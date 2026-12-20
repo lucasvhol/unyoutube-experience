@@ -27,14 +27,9 @@ test('applying a preset resets look settings but keeps personal ones', () => {
   assert.deepEqual(plain(TF.presetSettings('missing', current)), plain(current));
 });
 
-test('preset buttons in the panel apply and persist', () => {
-  const { TF, window } = loadTF();
-  TF.panel.open();
-  const btn = [...window.document.querySelectorAll('.unyt-presets button')].find((b) => b.textContent === '2013 Classic-ish');
-  btn.click();
-  assert.equal(TF.settings.siteFont, 'arial');
-  assert.equal(JSON.parse(window.localStorage.getItem('unyoutube.settings')).uiScale, 90);
-  assert.equal(window.document.querySelectorAll('#unyt-panel').length, 1, 'panel reopened with new values');
-  const font = [...window.document.querySelectorAll('#unyt-panel label')].find((l) => l.textContent.startsWith('Site font'));
-  assert.equal(font.querySelector('select').value, 'arial');
+test('activePreset detects the applied preset', () => {
+  const { TF } = loadTF();
+  const base = TF.normalizeSettings({ hideShorts: true });
+  assert.equal(TF.activePreset(base), '');
+  for (const name of Object.keys(TF.PRESETS)) assert.equal(TF.activePreset(TF.presetSettings(name, base)), name);
 });

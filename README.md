@@ -8,7 +8,9 @@ It's inspired by [StarTube](https://github.com/lightbeam24/StarTube) (MIT), whic
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
 2. Open [`unyoutube.user.js`](unyoutube.user.js) (raw) and confirm the install.
-3. Open settings with **Alt+U** or the userscript manager menu → *UnYouTube settings*.
+3. Open settings with **Alt+U**, the gear button in YouTube's top bar, or the userscript manager menu → *UnYouTube settings*.
+
+The settings menu has a section sidebar, a search box (matches option names, descriptions and choices), light/dark themes (Auto follows YouTube's dark mode), and applies every change instantly. It's keyboard-friendly: arrow keys move between sections, Tab stays inside the menu, Esc clears the search and then closes.
 
 ## Features
 
@@ -27,7 +29,7 @@ Seeks go through the player API (`seekTo` / `seekToLiveHead`) inside the stream'
 
 ### Layout options
 
-Open the settings with **Alt+U**. Every option is pure CSS applied at `document-start` (no flash of the default layout) unless marked *JS*.
+Every option is pure CSS applied at `document-start` (no flash of the default layout) unless marked *JS*.
 
 | Group | Options |
 | --- | --- |
@@ -58,3 +60,7 @@ The DOM is built with `createElement` only: YouTube enforces Trusted Types, so `
 ## Credits
 
 Layout ideas from [StarTube](https://github.com/lightbeam24/StarTube) by lightbeam24, MIT License. No StarTube code is included.
+
+## Compatibility
+
+Works alongside [Untranslate Web](https://github.com/lucasvhol/untranslate-web)'s YouTube modules (titles, audio, description, experimental thumbnails/captions): they use different storage keys and style ids, and UnYouTube doesn't touch titles, audio tracks, descriptions or captions. If [Reroute Web](https://github.com/lucasvhol/reroute-web)'s experimental YouTube → Invidious redirect is turned on, YouTube pages are sent to Invidious and UnYouTube never runs there (it's off by default).

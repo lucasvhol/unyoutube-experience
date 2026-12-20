@@ -2,15 +2,18 @@
 
 /** Settings a preset never touches: what content you hide and how live rewind behaves are personal choices. */
 TF.PRESET_KEEP = Object.freeze(['hideShorts', 'hideComments', 'hideRelated', 'liveDvr', 'liveSkipSeconds',
-  'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'homeRedirect', 'logoTarget', 'loopByDefault', 'theaterByDefault']);
+  'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'homeRedirect', 'logoTarget', 'loopByDefault', 'theaterByDefault',
+  'panelTheme', 'mastheadButton']);
 
 TF.PRESETS = Object.freeze({
   modern: {
     label: 'Modern clean',
+    desc: 'Today\'s YouTube, minus the clutter.',
     settings: { hideEndCards: true, disableAmbientMode: true, hideDoodles: true, createButton: 'icon', hideVoiceSearch: true },
   },
   material2017: {
     label: '2017 Material-ish',
+    desc: 'Flat, square, Roboto, red Subscribe.',
     settings: {
       hideEndCards: true, disableAmbientMode: true, squareCorners: true, squarePlayer: true, siteFont: 'roboto',
       topbarShadow: true, hideDoodles: true, classicSubscribe: true, createButton: 'icon', relatedSize: 'small',
@@ -19,6 +22,7 @@ TF.PRESETS = Object.freeze({
   },
   classic2013: {
     label: '2013 Classic-ish',
+    desc: 'Arial, compact bar, small thumbnails.',
     settings: {
       hideEndCards: true, disableAmbientMode: true, squareCorners: true, squarePlayer: true, squareAvatars: true,
       siteFont: 'arial', topbarShadow: true, hideDoodles: true, classicSubscribe: true, createButton: 'hidden',
@@ -27,6 +31,15 @@ TF.PRESETS = Object.freeze({
     },
   },
 });
+
+/** Name of the preset the settings currently match, or ''. Pure (unit-tested). */
+TF.activePreset = function activePreset(current) {
+  const same = (a, b) => Object.keys(TF.DEFAULTS).every((k) => a[k] === b[k]);
+  for (const name of Object.keys(TF.PRESETS)) {
+    if (same(TF.presetSettings(name, current), current)) return name;
+  }
+  return '';
+};
 
 /** Settings after applying a preset: look settings reset to defaults, then the preset on top. Pure (unit-tested). */
 TF.presetSettings = function presetSettings(name, current) {
