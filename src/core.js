@@ -1,19 +1,38 @@
 /* core.js: settings store, DOM helpers, navigation hooks. */
 
 TF.DEFAULTS = Object.freeze({
-  // Look
+  // Hide: feeds and search
+  hideHomeFeed: false,
   hideShorts: false,
-  hideComments: false,
+  hideMixes: false,
+  hideSearchRecs: false,
+  // Hide: watch page
   hideRelated: false,
+  hideSidebar: false, // whole right column: related, playlist, chat
+  hideComments: false,
+  hideLiveChat: false,
+  hidePlaylist: false,
   hideEndCards: true,
+  hideVideoInfo: false, // everything below the player: title, channel, buttons, description
+  hideChannelRow: false,
+  hideActions: false,
+  hideDescription: false,
+  hideMerch: false,
+  hideFundraiser: false,
   disableAmbientMode: true,
+  // Hide: top bar and sidebar
+  hideTopBar: false,
+  hideNotifications: false,
+  hideSubscriptions: false,
+  hideExplore: false,
+  hideMoreFromYouTube: false,
+  // Look
   squareCorners: false, // thumbnails, buttons, chips
   squarePlayer: false,
   squareAvatars: false,
   siteFont: 'default', // TF.ENUMS.siteFont
   uiScale: 100, // percent, 80-130
   hideDoodles: false,
-  hideSearchRecs: false,
   topbarShadow: false,
   wideSearch: false,
   accentColor: '', // '' = YouTube red
@@ -36,6 +55,7 @@ TF.DEFAULTS = Object.freeze({
   shortsToWatch: false,
   preventIdle: false,
   theaterByDefault: false,
+  disableAutoplay: false,
   relatedSize: 'default', // TF.ENUMS.relatedSize
   classicSubscribe: false,
   // Live DVR
@@ -46,6 +66,7 @@ TF.DEFAULTS = Object.freeze({
   // Settings menu
   panelTheme: 'auto', // TF.ENUMS.panelTheme; auto follows YouTube's dark mode
   mastheadButton: true, // gear button in YouTube's top bar
+  gearOpens: 'quick', // TF.ENUMS.gearOpens
 });
 
 /** Allowed values for string settings (first entry is not necessarily the default). */
@@ -56,6 +77,7 @@ TF.ENUMS = Object.freeze({
   createButton: ['default', 'icon', 'hidden'],
   relatedSize: ['default', 'small', 'large'],
   panelTheme: ['auto', 'light', 'dark'],
+  gearOpens: ['quick', 'full'],
 });
 
 /** Numeric ranges [min, max]; out-of-range values are clamped. */

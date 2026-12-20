@@ -106,3 +106,36 @@ test('idle guard leaves dialogs alone when off, hidden, playing, or just opened 
     assert.deepEqual(page.counts(), { played: 0, clicked: 0 }, JSON.stringify([stored, opts, recentInput]));
   }
 });
+
+test('autoplay is switched off once per video and never switched on', () => {
+  const html = `<!doctype html><html><body><div id="movie_player">
+    <button class="ytp-button"><div class="ytp-autonav-toggle-button" aria-checked="true"></div></button></div></body></html>`;
+  const { TF, window } = loadTF({ url: 'https://www.youtube.com/watch?v=abc', html, stored: { disableAutoplay: true } });
+  const doc = window.document;
+  const toggle = doc.querySelector('.ytp-autonav-toggle-button');
+  let clicks = 0;
+  doc.querySelector('button').addEventListener('click', () => {
+    clicks++;
+    toggle.setAttribute('aria-checked', String(toggle.getAttribute('aria-checked') !== 'true'));
+  });
+  TF.features.disableAutoplay();
+  assert.equal(clicks, 1);
+  assert.equal(toggle.getAttribute('aria-checked'), 'false');
+  toggle.setAttribute('aria-checked', 'true'); // user turns it back on for this video
+  TF.features.disableAutoplay();
+  assert.equal(clicks, 1, 'does not fight the user on the same video');
+  window.history.pushState({}, '', '/watch?v=def');
+  TF.features.disableAutoplay();
+  assert.equal(clicks, 2, 'next video');
+  TF.features.disableAutoplay();
+  assert.equal(clicks, 2, 'already off: no click');
+});
+
+test('autoplay is left alone when the option is off', () => {
+  const html = '<!doctype html><html><body><div id="movie_player"><button><div class="ytp-autonav-toggle-button" aria-checked="true"></div></button></div></body></html>';
+  const { TF, window } = loadTF({ url: 'https://www.youtube.com/watch?v=abc', html });
+  let clicks = 0;
+  window.document.querySelector('button').addEventListener('click', () => { clicks++; });
+  TF.features.disableAutoplay();
+  assert.equal(clicks, 0);
+});

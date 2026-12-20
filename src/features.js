@@ -82,12 +82,27 @@ TF.features = {
     }
   },
 
-  /** Per-video defaults: loop, theater mode. */
+  /** Video id we already switched autoplay off for; a user who turns it back on keeps it for that video. */
+  autoplayFor: '',
+
+  /** Turn off the player's "Autoplay next video" toggle once per video. YouTube remembers the choice itself. */
+  disableAutoplay() {
+    if (!TF.settings.disableAutoplay || !/^\/watch/.test(location.pathname)) return;
+    const id = new URLSearchParams(location.search).get('v') || '';
+    if (!id || id === this.autoplayFor) return;
+    const toggle = document.querySelector('#movie_player .ytp-autonav-toggle-button');
+    if (!toggle) return; // player controls not rendered yet; the next event retries
+    if (toggle.getAttribute('aria-checked') === 'true') (toggle.closest('button') || toggle).click();
+    this.autoplayFor = id;
+  },
+
+  /** Per-video defaults: loop, theater mode, autoplay off. */
   onVideo() {
     if (!/^\/watch/.test(location.pathname)) return;
     const s = TF.settings;
     const video = TF.getVideo();
     if (video && s.loopByDefault && !TF.isLiveNow()) video.loop = true;
+    TF.features.disableAutoplay();
 
     const id = new URLSearchParams(location.search).get('v') || '';
     if (!id || id === TF.features.appliedFor) return;
@@ -121,6 +136,6 @@ TF.features = {
     document.addEventListener('loadedmetadata', () => this.onVideo(), true);
     // The guide is rendered lazily when first opened.
     document.addEventListener('yt-guide-toggle', () => setTimeout(() => this.expandSubscriptions(), 300));
-    TF.onSettings(() => { this.syncLogoHref(); this.appliedFor = ''; this.onVideo(); this.expandSubscriptions(); });
+    TF.onSettings(() => { this.syncLogoHref(); this.appliedFor = ''; this.autoplayFor = ''; this.onVideo(); this.expandSubscriptions(); });
   },
 };
