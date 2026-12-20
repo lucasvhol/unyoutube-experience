@@ -3,7 +3,7 @@
 /** Settings a preset never touches: what content you hide and how live rewind behaves are personal choices. */
 TF.PRESET_KEEP = Object.freeze(['hideShorts', 'hideComments', 'hideRelated', 'liveDvr', 'liveSkipSeconds',
   'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'homeRedirect', 'logoTarget', 'loopByDefault', 'theaterByDefault',
-  'panelTheme', 'mastheadButton', 'gearOpens', 'hideSearchRecs', 'shortsToWatch', 'preventIdle', 'disableAutoplay',
+  'panelTheme', 'mastheadButton', 'hideSearchRecs', 'shortsToWatch', 'preventIdle', 'disableAutoplay',
   'hideHomeFeed', 'hideMixes', 'hideSidebar', 'hideLiveChat', 'hidePlaylist', 'hideVideoInfo', 'hideChannelRow',
   'hideActions', 'hideDescription', 'hideMerch', 'hideFundraiser', 'hideTopBar', 'hideNotifications',
   'hideSubscriptions', 'hideExplore', 'hideMoreFromYouTube']);

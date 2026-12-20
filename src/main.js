@@ -11,7 +11,6 @@ TF.main = function main() {
     () => TF.features.init(),
     () => TF.liveDvr.init(),
     () => TF.panel.init(),
-    () => TF.quickMenu.init(),
   ];
   for (const step of steps) {
     try { step(); } catch (e) { console.error('[UnYouTube]', e); }

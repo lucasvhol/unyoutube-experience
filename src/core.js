@@ -66,7 +66,6 @@ TF.DEFAULTS = Object.freeze({
   // Settings menu
   panelTheme: 'auto', // TF.ENUMS.panelTheme; auto follows YouTube's dark mode
   mastheadButton: true, // gear button in YouTube's top bar
-  gearOpens: 'quick', // TF.ENUMS.gearOpens
 });
 
 /** Allowed values for string settings (first entry is not necessarily the default). */
@@ -77,7 +76,6 @@ TF.ENUMS = Object.freeze({
   createButton: ['default', 'icon', 'hidden'],
   relatedSize: ['default', 'small', 'large'],
   panelTheme: ['auto', 'light', 'dark'],
-  gearOpens: ['quick', 'full'],
 });
 
 /** Numeric ranges [min, max]; out-of-range values are clamped. */

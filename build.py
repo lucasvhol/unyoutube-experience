@@ -19,7 +19,7 @@ OUT = ROOT / "unyoutube.user.js"
 # Small copy of assets/icon.png, embedded as a data URI: used for @icon and the settings dialog header.
 ICON = ROOT / "assets" / "icon-64.png"
 # Order matters: later modules use helpers defined by earlier ones.
-MODULES = ("core.js", "layout.js", "live-dvr.js", "features.js", "presets.js", "settings-panel.js", "quick-menu.js", "main.js")
+MODULES = ("core.js", "layout.js", "live-dvr.js", "features.js", "presets.js", "settings-panel.js", "main.js")
 
 
 def icon_data_uri() -> str:
