@@ -39,6 +39,9 @@ TF.DEFAULTS = Object.freeze({
   liveSkipSeconds: 10,
   liveLongSkipSeconds: 60,
   liveEdgeMarginSeconds: 3,
+  // Settings menu
+  panelTheme: 'auto', // TF.ENUMS.panelTheme; auto follows YouTube's dark mode
+  mastheadButton: true, // gear button in YouTube's top bar
 });
 
 /** Allowed values for string settings (first entry is not necessarily the default). */
@@ -48,6 +51,7 @@ TF.ENUMS = Object.freeze({
   homeRedirect: ['off', 'subscriptions'],
   createButton: ['default', 'icon', 'hidden'],
   relatedSize: ['default', 'small', 'large'],
+  panelTheme: ['auto', 'light', 'dark'],
 });
 
 /** Numeric ranges [min, max]; out-of-range values are clamped. */
