@@ -69,6 +69,23 @@ test('clicking a Shorts link opens the watch page', () => {
   assert.equal(assigned, '/watch?v=abcdefghijk');
 });
 
+test('a redirect another userscript already started is not repeated', () => {
+  const { TF, window } = loadTF();
+  const path = '/watch?v=abcdefghijk';
+  const key = 'userscripts:redirect';
+  const claim = (patch) => window.sessionStorage.setItem(key, JSON.stringify({
+    target: `https://www.youtube.com${path}`, page: window.performance.timeOrigin, at: Date.now(), ...patch,
+  }));
+  assert.equal(TF.claimRedirect(path), true);
+  assert.equal(JSON.parse(window.sessionStorage.getItem(key)).target, `https://www.youtube.com${path}`);
+  assert.equal(TF.claimRedirect(path), false, 'claimed for this page');
+  assert.equal(TF.claimRedirect('/feed/subscriptions'), true, 'another target');
+  claim({ page: 0 });
+  assert.equal(TF.claimRedirect(path), true, 'claim from an earlier page');
+  claim({ at: Date.now() - 5000 });
+  assert.equal(TF.claimRedirect(path), true, 'expired claim');
+});
+
 function idlePage(window, { paused = true, display = '' } = {}) {
   const doc = window.document;
   doc.body.innerHTML = `<div id="movie_player"><video class="html5-main-video"></video></div>

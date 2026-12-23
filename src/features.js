@@ -15,13 +15,29 @@ TF.redirectFor = function redirectFor(pathname, search, s) {
   return null;
 };
 
+/**
+ * ReRoute Web offers the same Shorts and Home redirects. The first script to redirect a page leaves a note in
+ * the tab's sessionStorage, and the other then does not navigate again. Both scripts share this key and format.
+ * The note only counts for this page load and target. Returns false when another script is already on it.
+ */
+TF.claimRedirect = function claimRedirect(path) {
+  try {
+    const target = new URL(path, location.href).href;
+    const page = performance.timeOrigin;
+    const last = JSON.parse(sessionStorage.getItem('userscripts:redirect'));
+    if (last && last.target === target && last.page === page && Date.now() - last.at < 1500) return false;
+    sessionStorage.setItem('userscripts:redirect', JSON.stringify({ target, page, at: Date.now() }));
+  } catch (_) { /* no sessionStorage: both scripts may navigate, to the same page */ }
+  return true;
+};
+
 TF.features = {
   /** Video id we already applied per-video defaults (theater) to, so user changes stick within a video. */
   appliedFor: '',
 
   redirect() {
     const target = TF.redirectFor(location.pathname, location.search, TF.settings);
-    if (target) location.replace(target);
+    if (target && TF.claimRedirect(target)) location.replace(target);
     return !!target;
   },
 
@@ -46,7 +62,7 @@ TF.features = {
     if (!target) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    location.assign(target);
+    if (TF.claimRedirect(target)) location.assign(target);
   },
 
   /** Last real user input; the idle guard never clicks a dialog the user just opened. */

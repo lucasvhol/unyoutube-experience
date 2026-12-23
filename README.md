@@ -193,6 +193,8 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | **Classic red Subscribe button** | Off | Restores the `#cc0000` red Subscribe button with `2px` corners |
 | **Hide Cast button** | Off | Removes the remote/Cast button from the player bar |
 
+> ReRoute Web has the same Shorts and Home redirects as tweaks. With both scripts on, only the first one to act redirects the page.
+
 ### Livestreams & Menu
 | Option | Default | Range / Choices |
 | :--- | :---: | :--- |
