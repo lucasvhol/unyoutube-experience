@@ -5,6 +5,10 @@
 // @description  Customizable YouTube layout on top of the native player, with full livestream rewind (DVR) controls.
 // @author       lucasvhol
 // @license      MIT
+// @homepageURL  https://github.com/lucasvhol/unyoutube-experience
+// @supportURL   https://github.com/lucasvhol/unyoutube-experience/issues
+// @updateURL    https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js
+// @downloadURL  https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js
 // @icon         {{ICON}}
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*

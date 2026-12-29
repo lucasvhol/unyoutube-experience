@@ -1,60 +1,39 @@
 <div align="center">
-  <img src="./assets/icon-224.png" alt="UnYouTube Experience" width="112" />
-  <h1>UnYouTube Experience</h1>
-  <p><strong>Customize YouTube's look, cut the clutter, and rewind livestreams — without replacing YouTube's player.</strong></p>
 
-  <p>
-    <img src="https://img.shields.io/badge/version-0.8.0-e5302f?style=flat-square" alt="Version 0.8.0" />
-    <img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="MIT License" />
-    <img src="https://img.shields.io/badge/76_options_%2B_3_presets-2ea44f?style=flat-square" alt="76 options and 3 presets" />
-    <img src="https://img.shields.io/badge/runs_at-document--start-555555?style=flat-square" alt="Runs at document-start" />
-    <img src="https://img.shields.io/badge/Tampermonkey_%7C_Violentmonkey-ready-00485b?style=flat-square" alt="Tampermonkey and Violentmonkey ready" />
-  </p>
+<img src="assets/icon-224.png" alt="UnYouTube Experience icon" width="112" height="112">
 
-  <p>
-    <a href="https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js"><strong>Install Userscript</strong></a> ·
-    <a href="#why-unyoutube">Why UnYouTube</a> ·
-    <a href="#livestream-rewind-dvr">Live DVR</a> ·
-    <a href="#presets">Presets</a> ·
-    <a href="#all-options">All Options</a> ·
-    <a href="#development">Development</a>
-  </p>
+# UnYouTube Experience
+
+**Customize YouTube's look, cut the clutter, and rewind livestreams, without replacing YouTube's player.**
+
+[![CI](https://github.com/lucasvhol/unyoutube-experience/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lucasvhol/unyoutube-experience/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/package-json/v/lucasvhol/unyoutube-experience?label=version&color=e5302f)](package.json)
+[![License](https://img.shields.io/github/license/lucasvhol/unyoutube-experience?color=e5302f)](LICENSE)
+[![Userscript](https://img.shields.io/badge/userscript-install-e5302f)](https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js)
+
+[Install](#install) · [Features](#features) · [Settings](#settings) · [Keyboard shortcuts](#keyboard-shortcuts) · [Compatibility](#compatibility) · [Known limitations](#known-limitations) · [FAQ](#faq) · [Development](#development)
+
 </div>
 
 ---
 
 UnYouTube Experience is a lightweight userscript that gives you **76 instant-apply settings** and **3 era-inspired presets** layered right on top of YouTube's current web app. Clean up Shorts and recommendations, switch to a sharper classic look, automate theater mode or redirects, set a default speed and quality, filter watched videos and blocked channels, and get dedicated rewind controls on livestreams — all with zero layout flicker on load.
 
-## Why UnYouTube?
-
-Projects like [StarTube](https://github.com/lightbeam24/StarTube) (MIT) recreate older YouTube eras through the closed-source V3 client, which swaps in older player builds. That swap is likely why StarTube users lose livestream rewind. UnYouTube takes a different trade-off: **keep YouTube's native player and page architecture intact, and restyle around it.**
-
-| | Default YouTube | V3 / Legacy Client Replacements | **UnYouTube Experience** |
-| :--- | :---: | :---: | :---: |
-| **Native current player** | Yes | No (older player build) | **Yes** |
-| **Livestream rewind (DVR)** | Scrub bar only | Often broken | **Full controls + shortcuts** |
-| **Visual customization** | Minimal | Deep era recreation (`watch4`–`watch8`, `Channels3`) | **76 CSS/JS tweaks + 3 era-ish presets** |
-| **No flash of default layout** | — | Varies | **Yes (`document-start` CSS)** |
-| **Open-source, single file** | — | Depends on closed-source V3 | **Yes (plain JS + CSS, MIT)** |
-
-> **Scope note:** True pixel-for-pixel legacy layouts (`watch4`–`watch8`, `Channels3`, old player builds) require replacing YouTube's client and player, which are intentionally out of scope here.
-
----
-
 ## Install
 
-1. Install a userscript manager: [**Tampermonkey**](https://www.tampermonkey.net/) or [**Violentmonkey**](https://violentmonkey.github.io/).
-2. Open the raw script: [**`unyoutube.user.js`**](https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js) and click **Install**.
-3. Open YouTube and launch the settings menu in any of three ways:
-   - Click the **gear button** in YouTube's top bar (next to notifications)
-   - Press <kbd>Alt</kbd>+<kbd>U</kbd>
-   - Open your userscript manager menu → **Settings**
+1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
+2. On Chrome or Edge, turn on **Allow user scripts** for the manager in `chrome://extensions` → **Details**.
+3. Open this link and confirm:
 
----
+   **[Install UnYouTube Experience](https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js)**
 
-## Highlights
+4. Open [YouTube](https://www.youtube.com/) and press <kbd>Alt</kbd>+<kbd>U</kbd>, or click the gear button in the top bar.
 
-### Livestream Rewind (DVR)
+Your manager checks this repository for updates on its own.
+
+## Features
+
+### Livestream rewind (DVR)
 
 Every ongoing livestream on `/watch` or `/live` gets compact rewind controls mounted directly inside the player's bottom-left control bar:
 
@@ -70,9 +49,21 @@ Every ongoing livestream on `/watch` or `/live` gets compact rewind controls mou
 - **Graceful when DVR is disabled:** If a streamer turned off rewind (seekable window under 30 seconds), the seek buttons dim out with a tooltip explaining why.
 - **Plays nice with native controls:** YouTube's arrow keys, <kbd>J</kbd>/<kbd>L</kbd>, and seek bar continue to work as usual. Shortcuts are automatically ignored while typing in search or comment boxes.
 
----
+### Compared with other projects
 
-### Settings Menu
+Projects like [StarTube](https://github.com/lightbeam24/StarTube) (MIT) recreate older YouTube eras through the closed-source V3 client, which swaps in older player builds. That swap is likely why StarTube users lose livestream rewind. UnYouTube takes a different trade-off: **keep YouTube's native player and page architecture intact, and restyle around it.**
+
+| | Default YouTube | V3 / Legacy Client Replacements | **UnYouTube Experience** |
+| :--- | :---: | :---: | :---: |
+| **Native current player** | Yes | No (older player build) | **Yes** |
+| **Livestream rewind (DVR)** | Scrub bar only | Often broken | **Full controls + shortcuts** |
+| **Visual customization** | Minimal | Deep era recreation (`watch4`–`watch8`, `Channels3`) | **76 CSS/JS tweaks + 3 era-ish presets** |
+| **No flash of default layout** | — | Varies | **Yes (`document-start` CSS)** |
+| **Open-source, single file** | — | Depends on closed-source V3 | **Yes (plain JS + CSS, MIT)** |
+
+> **Scope note:** True pixel-for-pixel legacy layouts (`watch4`–`watch8`, `Channels3`, old player builds) require replacing YouTube's client and player, which are intentionally out of scope here.
+
+## Settings
 
 One compact popover under the gear button, with three levels:
 
@@ -87,8 +78,6 @@ One compact popover under the gear button, with three levels:
 - **Isolated UI** — rendered inside an open Shadow DOM so YouTube's CSS can't break the menu and the script's styles can't leak onto YouTube.
 - **Keyboard-friendly** — the search box is focused on open, YouTube's hotkeys (<kbd>K</kbd>, <kbd>J</kbd>, <kbd>L</kbd>, <kbd>F</kbd>, <kbd>/</kbd>) are suppressed while you're in the menu, and <kbd>Esc</kbd> clears search, then goes back a level, then closes. A click outside also closes it.
 - **Safe resets** — reset a single section from its footer, or restore all 76 settings from the **Presets** category.
-
----
 
 ### Presets
 
@@ -121,13 +110,11 @@ One click applies a cohesive look inspired by an era of YouTube. They are **appr
 
 **Backup:** **Export to a file** writes all settings, lists and presets to one JSON file. Importing replaces your current settings and adds the presets.
 
----
-
-## All Options
+### All options
 
 Pure CSS options inject at **`document-start`** so you never see a flash of the default layout. Options marked **`JS`** use lightweight runtime behavior.
 
-### Hide
+#### Hide
 Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in top bar and sidebar**. The everyday ones are also on the first screen of the menu; those marked † are only in **All settings** and search.
 
 | Option | Default | What it does |
@@ -157,7 +144,7 @@ Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in
 | **"More from YouTube"** | Off | Hides the Music/Kids/Premium sidebar section |
 | **Logo Doodles** | Off | Hides holiday/event logo animations and keeps the standard logo |
 
-### Look
+#### Look
 | Option | Default | What it does |
 | :--- | :---: | :--- |
 | **Square thumbnails, buttons and chips** | Off | Removes rounded corners across cards, buttons, dialogs, search box, and chips |
@@ -170,7 +157,7 @@ Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in
 | **Classic loading spinner** | Off | Replaces the buffering animation with a simple rotating ring |
 | **Reduce animations** | Off | Disables UI transition and animation delays (player untouched) |
 
-### Top Bar
+#### Top Bar
 | Option | Default | What it does |
 | :--- | :---: | :--- |
 | **Compact height** | Off | Slims the top masthead down to `48px` |
@@ -181,13 +168,13 @@ Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in
 | **Create button** | Default | Shows full button, **Icon** only, or **Hidden** |
 | **Hide voice search** | Off | Removes the microphone button beside the search bar |
 
-### Sidebar
+#### Sidebar
 | Option | Default | What it does |
 | :--- | :---: | :--- |
 | **Hide the collapsed icon sidebar** | Off | Removes the left mini guide and reclaims its horizontal margin |
 | **Auto-expand subscriptions** `JS` | Off | Automatically clicks "Show more" in Subscriptions when the sidebar opens |
 
-### Watch Page
+#### Watch Page
 | Option | Default | What it does |
 | :--- | :---: | :--- |
 | **Theater mode by default** `JS` | Off | Enables theater mode once per video (manual toggles stick for that video) |
@@ -201,7 +188,7 @@ Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in
 
 > ReRoute Web has the same Shorts and Home redirects as tweaks. With both scripts on, only the first one to act redirects the page.
 
-### Playback
+#### Playback
 | Option | Default | What it does |
 | :--- | :---: | :--- |
 | **Default speed** `JS` | YouTube default | Starts every video at `0.5x`–`3x`. A speed you pick by hand sticks for that video. Live streams always play at `1x` |
@@ -210,7 +197,7 @@ Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in
 | **Remember speed per channel** `JS` | Off | Saves the speed you pick (after 1.5 s) and reuses it on that channel |
 | **Channel speeds** | — | The saved list, one `channelId = speed # name` per line. Delete a line to forget it |
 
-### Filters
+#### Filters
 | Option | Default | What it does |
 | :--- | :---: | :--- |
 | **Watched videos** `JS` | Show | **Dim** or **Hide** videos you already watched. Search, history and playlists are left alone |
@@ -221,7 +208,7 @@ Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in
 
 > YouTube marks upcoming videos and past streams only with translated text, so those two filters work with YouTube in English, Portuguese or Spanish. A related video shows only its channel's name, so block by name to catch it there too.
 
-### Livestreams & Menu
+#### Livestreams & Menu
 | Option | Default | Range / Choices |
 | :--- | :---: | :--- |
 | **Rewind controls** `JS` | **On** | On / Off |
@@ -232,9 +219,7 @@ Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in
 | **Menu theme** | Auto | Auto / Light / Dark |
 | **Gear button in the top bar** | **On** | On / Off (the shortcut always works) |
 
----
-
-## Keyboard Shortcuts
+## Keyboard shortcuts
 
 All of these except <kbd>Esc</kbd> can be changed or turned off under **All settings → Shortcuts**, where you can also set keys for slower, faster and reset speed.
 
@@ -246,43 +231,68 @@ All of these except <kbd>Esc</kbd> can be changed or turned off under **All sett
 | <kbd>Alt</kbd>+<kbd>End</kbd> | Jump back to the live edge |
 | <kbd>Esc</kbd> | Clear search, then go back a level, then close settings |
 
----
+## Compatibility
 
-## FAQ & Troubleshooting
+| Platform | Support |
+| :--- | :--- |
+| Chrome and other Chromium browsers | Checked against youtube.com every Monday by an automated test |
+| Firefox | Not tested, should work |
+| Mobile site (`m.youtube.com`) | Partial: the script runs, but most options target the desktop layout |
+
+## Known limitations
+
+- **YouTube changes often.** It tests new layouts on some accounts and renames parts of the page, so an option can stop working until its selector is updated.
+- **Rewind depends on the streamer.** It doesn't work when they turned DVR off, or when the stream can be rewound less than 30 seconds.
+- **Presets are approximations.** Exact old layouts would mean replacing YouTube's client and player.
+- **Upcoming and past stream filters** work with YouTube in English, Portuguese or Spanish only.
+
+## FAQ
 
 <details>
-<summary><strong>Why are the livestream rewind buttons greyed out?</strong></summary>
+<summary><b>Why are the livestream rewind buttons greyed out?</b></summary>
 
 The streamer disabled DVR for that broadcast (or the stream's seekable window is shorter than 30 seconds). When DVR is off, the buttons are disabled and hovering over the live badge explains why.
+
 </details>
 
 <details>
-<summary><strong>I hid the gear button in the top bar — how do I open settings?</strong></summary>
+<summary><b>I hid the gear button in the top bar — how do I open settings?</b></summary>
 
 Press <kbd>Alt</kbd>+<kbd>U</kbd> on any YouTube page, or open your userscript manager extension icon and click **Settings**.
+
 </details>
 
 <details>
-<summary><strong>Does it work on mobile YouTube (<code>m.youtube.com</code>)?</strong></summary>
+<summary><b>Does it work on mobile YouTube (<code>m.youtube.com</code>)?</b></summary>
 
 The script matches both `www.youtube.com` and `m.youtube.com`, though the CSS layout rules and player hooks are built primarily for desktop YouTube (`ytd-*` components and `#movie_player`).
+
 </details>
 
 <details>
-<summary><strong>A setting stopped matching after a YouTube update. What should I check?</strong></summary>
+<summary><b>A setting stopped matching after a YouTube update. What should I check?</b></summary>
 
 YouTube frequently rolls out A/B tests and renames DOM elements or classes. Open an issue with the option name, your browser, and a brief description of what changed so the selector can be updated.
-</details>
 
----
+</details>
 
 ## Development
 
-Source files live in `src/` and are concatenated into `dist/unyoutube.user.js` by `scripts/build.py`. Edit `src/`, never `dist/`: the build overwrites it. The built file is committed so users can install directly from GitHub.
+`scripts/build.py` joins the files in `src/` into `dist/`. Edit `src/`, never `dist/`: the build overwrites it. The built files are committed so they can be installed straight from GitHub, and CI fails when they are out of date.
 
-### Module Overview
+```bash
+npm install
+python scripts/build.py          # rebuild dist/unyoutube.user.js from src/
+python scripts/build.py --check  # verify the built file is up to date (CI)
+npm test                         # run node:test + jsdom suite
+node scripts/check-live.js       # try the built script on the real youtube.com (needs Playwright)
+```
 
-| File | Responsibility |
+The unit tests only see our own markup, so they can't tell when YouTube renames something. `check-live.js` does: it runs every Monday in GitHub Actions and fails when an option stops having an effect. If YouTube shows a consent or bot page instead, the run is skipped with a warning.
+
+### Project structure
+
+| Path | Purpose |
 | :--- | :--- |
 | `src/modules.json` | Module list and order, shared by the build and the tests; add new files here |
 | `src/core.js` | Defaults, enums/ranges, normalization, storage (`GM_getValue` / `localStorage`), Trusted Types DOM builder, navigation hooks |
@@ -298,19 +308,7 @@ Source files live in `src/` and are concatenated into `dist/unyoutube.user.js` b
 | `src/settings-panel.js` | Shadow DOM settings popover (quick toggles → categories → options), inline SVG icons, live search, top-bar gear button |
 | `src/main.js` | Entry point wiring everything together |
 
-### Build & Test
-
-```bash
-npm install
-python scripts/build.py          # rebuild dist/unyoutube.user.js from src/
-python scripts/build.py --check  # verify the built file is up to date (CI)
-npm test                         # run node:test + jsdom suite
-node scripts/check-live.js       # try the built script on the real youtube.com (needs Playwright)
-```
-
-The unit tests only see our own markup, so they can't tell when YouTube renames something. `check-live.js` does: it runs every Monday in GitHub Actions and fails when an option stops having an effect. If YouTube shows a consent or bot page instead, the run is skipped with a warning.
-
-### Adding a New Option
+### Adding an option
 
 1. Add its default value to `TF.DEFAULTS` in `src/core.js` (plus `TF.ENUMS` or `TF.RANGES` if it's a select or number).
 2. Add its CSS rule to `src/layout.js` (`TF.LAYOUT_RULES` for booleans, `TF.LAYOUT_VALUE_RULES` otherwise), or implement JS behavior in `src/features.js` / `src/live-dvr.js`.
@@ -318,14 +316,12 @@ The unit tests only see our own markup, so they can't tell when YouTube renames 
 4. Add the Portuguese texts to `TF.PT` in `src/i18n.js`, and the key to `TF.PRESET_KEEP` if built-in presets should not touch it.
 5. Run `python scripts/build.py && npm test` — the test suite verifies that defaults, schema entries, and presets stay in sync.
 
-### Implementation Constraints
+### Contributing
 
 - **Trusted Types compliant:** YouTube enforces Trusted Types, so `innerHTML` throws. Build all DOM nodes through `TF.el` (`createElement` / `textContent` only).
 - **Safe storage normalization:** `TF.normalizeSettings` drops unknown keys, validates hex colors and enums, and clamps numeric ranges on read and write.
 - **Reduce animations stays at `0s`:** with `0.01ms`, inherited properties transition level by level and YouTube freezes.
 - **No external assets or build dependencies:** Settings icons are crisp inline SVGs; the script runs cleanly with zero runtime dependencies.
-
----
 
 ## Credits
 
@@ -333,4 +329,4 @@ Layout ideas inspired by [StarTube](https://github.com/lightbeam24/StarTube) by 
 
 ## License
 
-[MIT](LICENSE) — © lucasvhol
+[MIT](LICENSE) © 2026 lucasvhol
