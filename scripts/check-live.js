@@ -17,13 +17,35 @@ const VIDEO = '/watch?v=jNQXAC9IVRw'; // "Me at the zoo", the oldest video on Yo
 const PAGES = [
   {
     name: 'search', url: '/results?search_query=python+tutorial',
-    settings: { hideExplore: true, hideMoreFromYouTube: false, squareCorners: true, hideShorts: true, blockedKeywords: 'python', hideSearchRecs: true },
-    prepare: async (page) => { await page.click('#guide-button button'); await page.waitForTimeout(2000); },
+    settings: { hideExplore: true, hideMoreFromYouTube: false, squareCorners: true, hideShorts: true, blockedKeywords: 'python', hideSearchRecs: true, hideMiniGuide: true },
+    prepare: async (page) => { 
+      const closed = () => page.evaluate(() => document.querySelector('ytd-app').hasAttribute('mini-guide-visible'));
+      const setClosed = async (want) => {
+        if (await closed() !== want) { await page.click('#guide-button button'); await page.waitForTimeout(2000); }
+        if (await closed() !== want) throw new Error(`the sidebar did not ${want ? 'close' : 'open'}`);
+      };
+      await setClosed(false); // YouTube fills the sidebar when it first opens
+      await setClosed(true);
+      const left = await page.evaluate(() => [...document.querySelectorAll('ytd-mini-guide-renderer a, ytd-guide-renderer a')].filter((e) => e.offsetHeight).length);
+      await setClosed(false);
+      await page.evaluate((n) => { window.iconsLeftWhenClosed = n; }, left);
+    },
     check: () => {
       const shown = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetHeight).length;
       const radius = (s) => { const e = document.querySelector(s); return e ? getComputedStyle(e).borderRadius : 'missing'; };
       return {
         'gear button stays in the top bar': shown('#unyt-gear') === 1,
+        'gear button is readable in light and dark mode': (() => {
+          const root = document.documentElement;
+          const was = root.hasAttribute('dark');
+          const light = [false, true].map((dark) => {
+            root.toggleAttribute('dark', dark);
+            return Number(getComputedStyle(document.getElementById('unyt-gear')).color.match(/\d+/)[0]);
+          });
+          root.toggleAttribute('dark', was);
+          return light[0] < 60 && light[1] > 200;
+        })(),
+        'no icons left when the sidebar is closed': window.iconsLeftWhenClosed === 0,
         'sidebar still shows Home with Explore hidden': shown('ytd-guide-renderer ytd-guide-entry-renderer a[href="/"]') === 1,
         'sidebar links for Explore are hidden': document.querySelectorAll('ytd-guide-entry-renderer a[href="/gaming"]').length > 0
           && shown('ytd-guide-renderer a[href="/gaming"]') === 0,

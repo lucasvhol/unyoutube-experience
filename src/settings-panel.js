@@ -283,6 +283,14 @@ TF.PANEL_CSS = `
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 `;
 
+/** Own colors, keyed to html[dark]: YouTube's color variables get renamed, which once left a black gear on a black bar. */
+TF.GEAR_CSS = `
+  #unyt-gear { width: 40px; height: 40px; flex: none; margin-right: 8px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: #0f0f0f; cursor: pointer; display: inline-grid; place-items: center; }
+  html[dark] #unyt-gear { color: #f1f1f1; }
+  #unyt-gear:hover { background: rgba(128, 128, 128, .2); }
+`;
+
 TF.panel = {
   host: null,
   /** 'quick' (toggles), 'all' (category list), 'Presets', or a schema section name. */
@@ -679,12 +687,9 @@ TF.panel = {
     const btn = TF.el('button', {
       id: 'unyt-gear', title: TF.t('UnYouTube settings'), 'aria-label': TF.t('UnYouTube settings'),
       'aria-haspopup': 'dialog',
-      style: 'width:40px;height:40px;margin-right:8px;border:0;border-radius:50%;background:transparent;'
-        + 'color:var(--yt-spec-text-primary,#0f0f0f);cursor:pointer;display:inline-grid;place-items:center;',
       onclick: () => this.toggle(btn),
-      onmouseenter: (e) => { e.currentTarget.style.background = 'var(--yt-spec-badge-chip-background,rgba(0,0,0,.05))'; },
-      onmouseleave: (e) => { e.currentTarget.style.background = 'transparent'; },
     }, [svg]);
+    TF.injectStyle('unyoutube-gear', TF.GEAR_CSS);
     parent.insertBefore(btn, buttons);
   },
 

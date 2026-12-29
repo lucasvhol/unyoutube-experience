@@ -279,3 +279,12 @@ test('own presets: save, load, delete from the menu', () => {
   $('[data-user-preset="Focus"] .icon-btn').click();
   assert.equal($$('[data-user-preset]').length, 0);
 });
+
+test('gear is readable in light and dark mode without YouTube color variables', () => {
+  const { TF, window } = loadTF({ html: MASTHEAD });
+  TF.panel.syncMastheadButton();
+  const color = () => window.getComputedStyle(window.document.getElementById('unyt-gear')).color;
+  assert.equal(color(), 'rgb(15, 15, 15)');
+  window.document.documentElement.setAttribute('dark', '');
+  assert.equal(color(), 'rgb(241, 241, 241)');
+});

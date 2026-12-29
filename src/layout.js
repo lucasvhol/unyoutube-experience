@@ -102,6 +102,8 @@ TF.LAYOUT_RULES = {
   hideVoiceSearch: `#voice-search-button { display: none !important; }`,
   hideMiniGuide: `
     ytd-mini-guide-renderer { display: none !important; }
+    /* Once the sidebar was opened, YouTube shrinks it to icons instead of showing the mini guide. */
+    ytd-app[mini-guide-visible] tp-yt-app-drawer#guide[persistent] { display: none !important; }
     ytd-app[mini-guide-visible] ytd-page-manager.ytd-app { margin-left: 0 !important; }`,
   classicSubscribe: `
     :is(#subscribe-button, yt-subscribe-button-view-model) :is(.ytSpecButtonShapeNextFilled, .yt-spec-button-shape-next--filled) {

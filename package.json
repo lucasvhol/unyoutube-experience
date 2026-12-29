@@ -1,6 +1,6 @@
 {
   "name": "unyoutube-experience",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Customizable YouTube layout userscript with livestream rewind controls",
   "license": "MIT",
