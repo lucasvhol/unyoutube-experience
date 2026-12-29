@@ -8,9 +8,11 @@ TF.PT = Object.freeze({
   // Sections and headings
   Presets: 'Predefinições', Hide: 'Ocultar', Look: 'Aparência', 'Top bar': 'Barra superior', Sidebar: 'Barra lateral',
   'Watch page': 'Página do vídeo', Playback: 'Reprodução', Filters: 'Filtros', Livestreams: 'Transmissões ao vivo',
-  Shortcuts: 'Atalhos', Menu: 'Menu', Backup: 'Backup', 'Feeds and search': 'Feeds e busca',
-  'Top bar and sidebar': 'Barra superior e lateral', 'Subscriptions feed': 'Feed de inscrições', 'Blocked videos': 'Vídeos bloqueados',
+  Shortcuts: 'Atalhos', Menu: 'Menu', Backup: 'Backup', 'Subscriptions feed': 'Feed de inscrições', 'Blocked videos': 'Vídeos bloqueados',
   // Hide
+  'Hide in feeds and search': 'Ocultar nos feeds e na busca', 'Hide on watch page': 'Ocultar na página do vídeo',
+  'Hide in top bar and sidebar': 'Ocultar na barra superior e na lateral',
+  '1 hidden': '1 oculto', '{n} hidden': '{n} ocultos', 'Already hidden by': 'Já oculto por',
   'Home feed': 'Feed da página inicial', 'Home shows an empty page instead of recommendations': 'A página inicial fica vazia, sem recomendações',
   Shorts: 'Shorts', 'Shelves, sidebar entry and search results': 'Prateleiras, item da barra lateral e resultados de busca',
   Mixes: 'Mixes', 'Auto-generated "Mix" playlists in feeds and related': 'Playlists "Mix" automáticas nos feeds e relacionados',

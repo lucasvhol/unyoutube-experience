@@ -1,34 +1,39 @@
 /* settings-panel.js: the settings popover (gear in YouTube's top bar, a shortcut, or the userscript menu).
  *
- * One compact popover with three levels: quick toggles (Hide options + `quick: true` fields) -> "All settings"
+ * One compact popover with three levels: quick toggles (everyday Hide options + `quick: true` fields) -> "All settings"
  * category list -> one category's options, with a back button. Search covers every setting from any level.
  * Rendered inside a shadow root so YouTube's CSS can't restyle it and ours can't leak out.
  * Changes apply instantly; there is no Save button.
  */
 
+/**
+ * Menu entries in display order. `quick: false` keeps a Hide option out of the quick view (All settings and search still
+ * have it); `quick: true` adds a field from another section to the quick view's Behavior group.
+ */
+
 TF.SETTINGS_SCHEMA = [
   { section: 'Hide', icon: 'hide' },
-  { heading: 'Feeds and search' },
+  { heading: 'Hide in feeds and search' },
   { key: 'hideHomeFeed', label: 'Home feed', desc: 'Home shows an empty page instead of recommendations' },
   { key: 'hideShorts', label: 'Shorts', desc: 'Shelves, sidebar entry and search results' },
   { key: 'hideMixes', label: 'Mixes', desc: 'Auto-generated "Mix" playlists in feeds and related' },
   { key: 'hideSearchRecs', label: 'Recommendations in search results', desc: '"People also watched", "For you" and similar rows' },
-  { heading: 'Watch page' },
-  { key: 'hideRelated', label: 'Related videos' },
+  { heading: 'Hide on watch page' },
   { key: 'hideSidebar', label: 'Whole right sidebar', desc: 'Related videos, playlist and chat' },
-  { key: 'hideComments', label: 'Comments' },
+  { key: 'hideRelated', label: 'Related videos' },
   { key: 'hideLiveChat', label: 'Live chat' },
   { key: 'hidePlaylist', label: 'Playlist panel' },
+  { key: 'hideComments', label: 'Comments' },
   { key: 'hideEndCards', label: 'End screen and info cards' },
   { key: 'hideVideoInfo', label: 'Everything below the player', desc: 'Title, channel, buttons and description' },
-  { key: 'hideChannelRow', label: 'Channel and Subscribe row' },
-  { key: 'hideActions', label: 'Like, Share and Save buttons' },
-  { key: 'hideDescription', label: 'Description' },
-  { key: 'hideMerch', label: 'Merch, tickets and offers' },
-  { key: 'hideFundraiser', label: 'Fundraisers' },
-  { key: 'hideFullscreenGrid', label: 'More videos in fullscreen', desc: 'The grid that slides up from the bottom' },
   { key: 'disableAmbientMode', label: 'Ambient mode glow' },
-  { heading: 'Top bar and sidebar' },
+  { key: 'hideChannelRow', label: 'Channel and Subscribe row', quick: false },
+  { key: 'hideActions', label: 'Like, Share and Save buttons', quick: false },
+  { key: 'hideDescription', label: 'Description', quick: false },
+  { key: 'hideMerch', label: 'Merch, tickets and offers', quick: false },
+  { key: 'hideFundraiser', label: 'Fundraisers', quick: false },
+  { key: 'hideFullscreenGrid', label: 'More videos in fullscreen', desc: 'The grid that slides up from the bottom', quick: false },
+  { heading: 'Hide in top bar and sidebar' },
   { key: 'hideTopBar', label: 'Whole top bar', desc: 'The keyboard shortcut still opens this menu' },
   { key: 'hideNotifications', label: 'Notification bell' },
   { key: 'hideSubscriptions', label: 'Subscriptions', desc: 'Sidebar entries and the Subscriptions feed' },
@@ -194,15 +199,28 @@ TF.CONTROLS_CSS = `
 `;
 
 
-/** Quick view groups: [{ heading, fields }]: the Hide tab, then fields marked `quick: true`. Pure (unit-tested). */
+/** Quick view groups: [{ heading, fields, hides }]: everyday Hide options, then fields marked `quick: true`. Pure (unit-tested). */
 TF.quickGroups = function quickGroups() {
   const groups = [];
   for (const s of TF.schemaSections()) {
-    if (s.section === 'Hide') groups.push(...s.groups.map((g) => ({ heading: g.heading || 'Hide', fields: g.fields })));
+    if (s.section === 'Hide') groups.push(...s.groups.map((g) => ({ heading: g.heading || 'Hide', fields: g.fields.filter((f) => f.quick !== false), hides: true })));
   }
   const extra = TF.SETTINGS_SCHEMA.filter((f) => f.quick);
-  if (extra.length) groups.push({ heading: 'Behavior', fields: extra });
+  if (extra.length) groups.push({ heading: 'Behavior', fields: extra, hides: false });
   return groups;
+};
+
+/** "3 hidden" for a group title: its switches that are on. '' at zero. */
+TF.hiddenCount = function hiddenCount(fields, s = TF.settings) {
+  const n = fields.filter((f) => s[f.key]).length;
+  return n ? TF.t(n === 1 ? '1 hidden' : '{n} hidden').replace('{n}', String(n)) : '';
+};
+
+/** Why an option is grayed out, or '' when it can be changed. */
+TF.coveredNote = function coveredNote(key, s = TF.settings) {
+  const by = TF.COVERED_BY[key];
+  if (!by || !s[by]) return '';
+  return `${TF.t('Already hidden by')} "${TF.t(TF.SETTINGS_SCHEMA.find((f) => f.key === by).label)}"`;
 };
 
 TF.PANEL_CSS = `
@@ -231,6 +249,7 @@ TF.PANEL_CSS = `
   svg { display: block; }
   main { overflow-y: auto; padding: 2px 14px 12px; }
   h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); margin: 12px 0 2px; }
+  .count { margin-left: 6px; color: var(--fg); text-transform: none; letter-spacing: 0; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
   .grid .row { padding: 4px 0; min-height: 30px; border: 0; }
   .grid .row.wide { grid-column: 1 / -1; }
@@ -238,6 +257,8 @@ TF.PANEL_CSS = `
   .list .row:last-child { border-bottom: 0; }
   .label { display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
   .desc { color: var(--fg2); font-size: 12px; }
+  .row.covered .label { color: var(--fg2); cursor: default; }
+  .row.covered .switch { opacity: .45; cursor: default; }
   .empty { color: var(--fg2); padding: 20px 0; text-align: center; }
   .cats { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
   .cat { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px;
@@ -446,13 +467,20 @@ TF.panel = {
   },
 
   renderQuick() {
-    return TF.quickGroups().flatMap((g) => [TF.el('h2', { text: TF.t(g.heading) }), TF.el('div', { class: 'grid' }, g.fields.map((f) => {
-      const id = `unyt-${f.key}`;
-      return TF.el('div', { class: f.type === 'select' ? 'row wide' : 'row', 'data-key': f.key, title: f.desc ? TF.t(f.desc) : null }, [
-        TF.el('label', { class: 'label', for: id, text: TF.t(f.label) }),
-        this.renderControl(f, id),
-      ]);
-    }))]);
+    return TF.quickGroups().flatMap((g, i) => {
+      const count = g.hides ? TF.hiddenCount(g.fields) : '';
+      const title = TF.el('h2', { id: `unyt-group-${i}` }, [TF.t(g.heading), count ? ' ' : null, count ? TF.el('span', { class: 'count', text: count }) : null]);
+      return [title, TF.el('div', { class: 'grid', role: 'group', 'aria-labelledby': title.id }, g.fields.map((f) => {
+        const id = `unyt-${f.key}`;
+        const covered = TF.coveredNote(f.key);
+        return TF.el('div', {
+          class: `row${f.type === 'select' ? ' wide' : ''}${covered ? ' covered' : ''}`, 'data-key': f.key, title: covered || (f.desc ? TF.t(f.desc) : null),
+        }, [
+          TF.el('label', { class: 'label', for: id, text: TF.t(f.label) }),
+          this.renderControl(f, id),
+        ]);
+      }))];
+    });
   },
 
   /** Category list: Presets first, then every schema section with a preview of what it holds. */
@@ -544,8 +572,10 @@ TF.panel = {
 
   renderField(f) {
     const id = `unyt-${f.key}`;
-    const label = TF.el('label', { class: 'label', for: id }, [TF.t(f.label), f.desc ? TF.el('span', { class: 'desc', text: TF.t(f.desc) }) : null]);
-    return TF.el('div', { class: f.type === 'text' ? 'row stack' : 'row', 'data-key': f.key }, [label, this.renderControl(f, id)]);
+    const covered = TF.coveredNote(f.key);
+    const desc = covered || (f.desc ? TF.t(f.desc) : '');
+    const label = TF.el('label', { class: 'label', for: id }, [TF.t(f.label), desc ? TF.el('span', { class: 'desc', text: desc }) : null]);
+    return TF.el('div', { class: `row${f.type === 'text' ? ' stack' : ''}${covered ? ' covered' : ''}`, 'data-key': f.key }, [label, this.renderControl(f, id)]);
   },
 
   renderControl(f, id) {
@@ -601,7 +631,7 @@ TF.panel = {
       return TF.el('div', { class: 'color' }, [color, sw]);
     }
     return TF.el('input', {
-      type: 'checkbox', class: 'switch', role: 'switch', id, checked: !!s[f.key],
+      type: 'checkbox', class: 'switch', role: 'switch', id, checked: !!s[f.key], disabled: !!TF.coveredNote(f.key),
       onchange: (e) => save(e.target.checked),
     });
   },
@@ -655,7 +685,7 @@ TF.panel = {
     let target = null;
     if (row) target = root.querySelector(`main [data-key="${row.dataset.key}"] ${inner || 'input, main [data-key="' + row.dataset.key + '"] :is(select, textarea, .key)'}`);
     else if (inner) target = root.querySelector(`main ${inner}`);
-    if (target) target.focus();
+    if (target) (target.disabled ? root.querySelector('.search') : target).focus();
   },
 
   /** Gear button in YouTube's top bar, next to notifications. */
