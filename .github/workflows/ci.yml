@@ -17,5 +17,5 @@ jobs:
         with:
           python-version: "3.13"
       - run: npm ci
-      - run: python build.py --check
+      - run: python scripts/build.py --check
       - run: npm test

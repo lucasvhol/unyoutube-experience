@@ -7,8 +7,7 @@ const { JSDOM } = require('jsdom');
 const open = [];
 after(() => { for (const w of open) w.close(); });
 
-const MODULES = ['core.js', 'i18n.js', 'layout.js', 'live-dvr.js', 'features.js', 'shortcuts.js', 'playback.js', 'filters.js',
-  'presets.js', 'backup.js', 'settings-panel.js', 'main.js'];
+const MODULES = require('../src/modules.json'); // same list and order as scripts/build.py
 
 /** Load all src modules into a fresh jsdom window with TF.TEST=true (main() not run). */
 function loadTF({ url = 'https://www.youtube.com/', html = '<!doctype html><html><head></head><body></body></html>', stored } = {}) {

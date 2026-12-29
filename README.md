@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <a href="https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/unyoutube.user.js"><strong>Install Userscript</strong></a> ·
+    <a href="https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js"><strong>Install Userscript</strong></a> ·
     <a href="#why-unyoutube">Why UnYouTube</a> ·
     <a href="#livestream-rewind-dvr">Live DVR</a> ·
     <a href="#presets">Presets</a> ·
@@ -44,7 +44,7 @@ Projects like [StarTube](https://github.com/lightbeam24/StarTube) (MIT) recreate
 ## Install
 
 1. Install a userscript manager: [**Tampermonkey**](https://www.tampermonkey.net/) or [**Violentmonkey**](https://violentmonkey.github.io/).
-2. Open the raw script: [**`unyoutube.user.js`**](https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/unyoutube.user.js) and click **Install**.
+2. Open the raw script: [**`unyoutube.user.js`**](https://raw.githubusercontent.com/lucasvhol/unyoutube-experience/main/dist/unyoutube.user.js) and click **Install**.
 3. Open YouTube and launch the settings menu in any of three ways:
    - Click the **gear button** in YouTube's top bar (next to notifications)
    - Press <kbd>Alt</kbd>+<kbd>U</kbd>
@@ -278,12 +278,13 @@ YouTube frequently rolls out A/B tests and renames DOM elements or classes. Open
 
 ## Development
 
-Source files live in `src/` and are concatenated into `unyoutube.user.js` by `build.py`. The built file is committed so users can install directly from GitHub.
+Source files live in `src/` and are concatenated into `dist/unyoutube.user.js` by `scripts/build.py`. Edit `src/`, never `dist/`: the build overwrites it. The built file is committed so users can install directly from GitHub.
 
 ### Module Overview
 
 | File | Responsibility |
 | :--- | :--- |
+| `src/modules.json` | Module list and order, shared by the build and the tests; add new files here |
 | `src/core.js` | Defaults, enums/ranges, normalization, storage (`GM_getValue` / `localStorage`), Trusted Types DOM builder, navigation hooks |
 | `src/i18n.js` | Portuguese menu texts, keyed by the English text |
 | `src/layout.js` | Pure CSS rule builders injected at `document-start` |
@@ -301,10 +302,10 @@ Source files live in `src/` and are concatenated into `unyoutube.user.js` by `bu
 
 ```bash
 npm install
-python build.py          # rebuild unyoutube.user.js from src/
-python build.py --check  # verify the built file is up to date (CI)
-npm test                 # run node:test + jsdom suite
-node scripts/check-live.js   # try the built script on the real youtube.com (needs Playwright)
+python scripts/build.py          # rebuild dist/unyoutube.user.js from src/
+python scripts/build.py --check  # verify the built file is up to date (CI)
+npm test                         # run node:test + jsdom suite
+node scripts/check-live.js       # try the built script on the real youtube.com (needs Playwright)
 ```
 
 The unit tests only see our own markup, so they can't tell when YouTube renames something. `check-live.js` does: it runs every Monday in GitHub Actions and fails when an option stops having an effect. If YouTube shows a consent or bot page instead, the run is skipped with a warning.
@@ -315,7 +316,7 @@ The unit tests only see our own markup, so they can't tell when YouTube renames 
 2. Add its CSS rule to `src/layout.js` (`TF.LAYOUT_RULES` for booleans, `TF.LAYOUT_VALUE_RULES` otherwise), or implement JS behavior in `src/features.js` / `src/live-dvr.js`.
 3. Add a matching entry in `TF.SETTINGS_SCHEMA` in `src/settings-panel.js`.
 4. Add the Portuguese texts to `TF.PT` in `src/i18n.js`, and the key to `TF.PRESET_KEEP` if built-in presets should not touch it.
-5. Run `python build.py && npm test` — the test suite verifies that defaults, schema entries, and presets stay in sync.
+5. Run `python scripts/build.py && npm test` — the test suite verifies that defaults, schema entries, and presets stay in sync.
 
 ### Implementation Constraints
 

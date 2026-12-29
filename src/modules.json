@@ -1,0 +1,14 @@
+[
+  "core.js",
+  "i18n.js",
+  "layout.js",
+  "live-dvr.js",
+  "features.js",
+  "shortcuts.js",
+  "playback.js",
+  "filters.js",
+  "presets.js",
+  "backup.js",
+  "settings-panel.js",
+  "main.js"
+]

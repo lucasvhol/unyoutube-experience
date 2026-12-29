@@ -2,8 +2,8 @@
 """Concatenate src/*.js into the distributable userscript and update the README's version badge.
 
 Usage:
-    python build.py          # write unyoutube.user.js
-    python build.py --check  # fail if unyoutube.user.js is out of date (CI)
+    python scripts/build.py          # write dist/unyoutube.user.js
+    python scripts/build.py --check  # fail if dist/unyoutube.user.js is out of date (CI)
 """
 from __future__ import annotations
 
@@ -14,17 +14,14 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
-OUT = ROOT / "unyoutube.user.js"
+OUT = ROOT / "dist" / "unyoutube.user.js"
 README = ROOT / "README.md"
 # Small copy of assets/icon.png, embedded as a data URI: used for @icon and the settings dialog header.
 ICON = ROOT / "assets" / "icon-64.png"
-# Order matters: later modules use helpers defined by earlier ones.
-MODULES = (
-    "core.js", "i18n.js", "layout.js", "live-dvr.js", "features.js", "shortcuts.js", "playback.js", "filters.js", "presets.js",
-    "backup.js", "settings-panel.js", "main.js",
-)
+# Shared with tests/helpers.js. Order matters: later modules use helpers defined by earlier ones.
+MODULES: list[str] = json.loads((SRC / "modules.json").read_text(encoding="utf-8"))
 
 
 def icon_data_uri() -> str:
@@ -59,17 +56,18 @@ def main() -> int:
     readme = README.read_text(encoding="utf-8")
     if args.check:
         if readme != readme_with_version(readme):
-            print("README.md version badge is out of date: run `python build.py`", file=sys.stderr)
+            print("README.md version badge is out of date: run `python scripts/build.py`", file=sys.stderr)
             return 1
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != output:
-            print(f"{OUT.name} is out of date: run `python build.py`", file=sys.stderr)
+            print(f"{OUT.relative_to(ROOT)} is out of date: run `python scripts/build.py`", file=sys.stderr)
             return 1
-        print(f"{OUT.name} is up to date")
+        print(f"{OUT.relative_to(ROOT)} is up to date")
         return 0
+    OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(output, encoding="utf-8", newline="\n")
     README.write_text(readme_with_version(readme), encoding="utf-8", newline="\n")
-    print(f"wrote {OUT.name} ({len(output):,} bytes, v{package_version()})")
+    print(f"wrote {OUT.relative_to(ROOT)} ({len(output):,} bytes, v{package_version()})")
     return 0
 
 
