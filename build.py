@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Concatenate src/*.js into the distributable userscript.
+"""Concatenate src/*.js into the distributable userscript and update the README's version badge.
 
 Usage:
     python build.py          # write unyoutube.user.js
@@ -10,24 +10,40 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 OUT = ROOT / "unyoutube.user.js"
+README = ROOT / "README.md"
 # Small copy of assets/icon.png, embedded as a data URI: used for @icon and the settings dialog header.
 ICON = ROOT / "assets" / "icon-64.png"
 # Order matters: later modules use helpers defined by earlier ones.
-MODULES = ("core.js", "layout.js", "live-dvr.js", "features.js", "presets.js", "settings-panel.js", "main.js")
+MODULES = (
+    "core.js", "i18n.js", "layout.js", "live-dvr.js", "features.js", "shortcuts.js", "playback.js", "filters.js", "presets.js",
+    "backup.js", "settings-panel.js", "main.js",
+)
 
 
 def icon_data_uri() -> str:
     return "data:image/png;base64," + base64.b64encode(ICON.read_bytes()).decode("ascii")
 
 
+def package_version() -> str:
+    return json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+
+
+def readme_with_version(text: str) -> str:
+    """Keep the README's version badge equal to package.json."""
+    version = package_version()
+    text = re.sub(r"badge/version-[\d.]+-", f"badge/version-{version}-", text)
+    return re.sub(r'alt="Version [\d.]+"', f'alt="Version {version}"', text)
+
+
 def build() -> str:
-    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    version = package_version()
     icon = icon_data_uri()
     header = (SRC / "header.js").read_text(encoding="utf-8").replace("{{VERSION}}", version).replace("{{ICON}}", icon)
     body = "\n".join((SRC / name).read_text(encoding="utf-8") for name in MODULES)
@@ -40,7 +56,11 @@ def main() -> int:
     args = parser.parse_args()
 
     output = build()
+    readme = README.read_text(encoding="utf-8")
     if args.check:
+        if readme != readme_with_version(readme):
+            print("README.md version badge is out of date: run `python build.py`", file=sys.stderr)
+            return 1
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != output:
             print(f"{OUT.name} is out of date: run `python build.py`", file=sys.stderr)
@@ -48,7 +68,8 @@ def main() -> int:
         print(f"{OUT.name} is up to date")
         return 0
     OUT.write_text(output, encoding="utf-8", newline="\n")
-    print(f"wrote {OUT.name} ({len(output):,} bytes, v{json.loads((ROOT / 'package.json').read_text())['version']})")
+    README.write_text(readme_with_version(readme), encoding="utf-8", newline="\n")
+    print(f"wrote {OUT.name} ({len(output):,} bytes, v{package_version()})")
     return 0
 
 

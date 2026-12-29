@@ -125,13 +125,14 @@ TF.liveDvr = {
 
   build() {
     const s = TF.settings;
+    const withKey = (text, combo) => (combo ? `${text} (${TF.formatShortcut(combo)})` : text);
     const btn = (label, title, onclick, cls = 'unyt-seek') =>
       TF.el('button', { class: `ytp-button unyt-btn ${cls}`, title, 'aria-label': title, text: label, onclick });
-    this.behind = btn('LIVE', 'Jump to live', () => TF.goLive(), 'unyt-behind');
+    this.behind = btn('LIVE', withKey(TF.t('Jump to live'), s.shortcutGoLive), () => TF.goLive(), 'unyt-behind');
     this.root = TF.el('div', { class: 'unyt-live-controls' }, [
-      btn(`−${s.liveLongSkipSeconds}s`, `Rewind ${s.liveLongSkipSeconds}s (Alt+←)`, () => TF.liveSeekBy(-s.liveLongSkipSeconds)),
-      btn(`−${s.liveSkipSeconds}s`, `Rewind ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(-s.liveSkipSeconds)),
-      btn(`+${s.liveSkipSeconds}s`, `Forward ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(s.liveSkipSeconds)),
+      btn(`−${s.liveLongSkipSeconds}s`, withKey(`${TF.t('Rewind')} ${s.liveLongSkipSeconds}s`, s.shortcutRewind), () => TF.liveSeekBy(-s.liveLongSkipSeconds)),
+      btn(`−${s.liveSkipSeconds}s`, `${TF.t('Rewind')} ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(-s.liveSkipSeconds)),
+      btn(`+${s.liveSkipSeconds}s`, `${TF.t('Forward')} ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(s.liveSkipSeconds)),
       this.behind,
     ]);
     return this.root;
@@ -162,7 +163,7 @@ TF.liveDvr = {
     const label = TF.formatBehindLive(behindSec, TF.settings.liveEdgeMarginSeconds);
     this.behind.textContent = label;
     this.behind.classList.toggle('unyt-at-edge', label === 'LIVE');
-    this.behind.title = dvrOn ? 'Jump to live' : 'Rewind is disabled for this stream by the streamer';
+    if (!dvrOn) this.behind.title = TF.t('Rewind is disabled for this stream by the streamer');
   },
 
   refresh() {
@@ -175,19 +176,6 @@ TF.liveDvr = {
     if (!this.timer) this.timer = setInterval(() => this.tick(), 1000);
   },
 
-  onKey(e) {
-    if (!TF.settings.liveDvr || !e.altKey || e.ctrlKey || e.metaKey || !this.root) return;
-    const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    const s = TF.settings;
-    const map = { ArrowLeft: -s.liveLongSkipSeconds, ArrowRight: s.liveLongSkipSeconds };
-    if (e.key in map) TF.liveSeekBy(map[e.key]);
-    else if (e.key === 'End') TF.goLive();
-    else return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  },
-
   init() {
     TF.injectStyle('unyoutube-live', TF.LIVE_CSS);
     const refresh = () => this.refresh();
@@ -195,7 +183,10 @@ TF.liveDvr = {
     // The player is rebuilt / switches videos without a navigation event (e.g. a scheduled stream going live).
     document.addEventListener('yt-player-updated', refresh);
     document.addEventListener('loadedmetadata', refresh, true);
-    document.addEventListener('keydown', (e) => this.onKey(e), true);
-    TF.onSettings(() => { this.unmount(); refresh(); });
+    TF.onSettings((_s, changed) => {
+      if (!changed('liveDvr', 'liveSkipSeconds', 'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'shortcutRewind', 'shortcutGoLive', 'menuLanguage')) return;
+      this.unmount();
+      refresh();
+    });
   },
 };

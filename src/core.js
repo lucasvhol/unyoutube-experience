@@ -19,6 +19,7 @@ TF.DEFAULTS = Object.freeze({
   hideDescription: false,
   hideMerch: false,
   hideFundraiser: false,
+  hideFullscreenGrid: false, // "More videos" grid under the player in fullscreen
   disableAmbientMode: true,
   // Hide: top bar and sidebar
   hideTopBar: false,
@@ -58,12 +59,35 @@ TF.DEFAULTS = Object.freeze({
   disableAutoplay: false,
   relatedSize: 'default', // TF.ENUMS.relatedSize
   classicSubscribe: false,
+  // Playback
+  defaultSpeed: 'default', // TF.ENUMS.defaultSpeed
+  channelSpeedMemory: false,
+  channelSpeeds: '', // one "channelId = speed # name" per line, see TF.parseChannelSpeeds
+  speedButtons: false,
+  defaultQuality: 'default', // TF.ENUMS.defaultQuality
+  // Filters
+  watchedVideos: 'off', // TF.ENUMS.watchedVideos
+  watchedThreshold: 90, // percent watched
+  hideSubsLive: false,
+  hideSubsUpcoming: false,
+  hideSubsPast: false,
+  blockedChannels: '', // one per line: @handle, channel URL or exact name
+  blockedKeywords: '', // one per line: text or /regex/
+  // Shortcuts: KeyboardEvent.code with modifiers, '' = off
+  shortcutMenu: 'Alt+KeyU',
+  shortcutRewind: 'Alt+ArrowLeft',
+  shortcutForward: 'Alt+ArrowRight',
+  shortcutGoLive: 'Alt+End',
+  shortcutSlower: '',
+  shortcutFaster: '',
+  shortcutSpeedReset: '',
   // Live DVR
   liveDvr: true,
   liveSkipSeconds: 10,
   liveLongSkipSeconds: 60,
   liveEdgeMarginSeconds: 3,
   // Settings menu
+  menuLanguage: 'auto', // TF.ENUMS.menuLanguage; auto follows YouTube's language
   panelTheme: 'auto', // TF.ENUMS.panelTheme; auto follows YouTube's dark mode
   mastheadButton: true, // gear button in YouTube's top bar
 });
@@ -76,16 +100,27 @@ TF.ENUMS = Object.freeze({
   createButton: ['default', 'icon', 'hidden'],
   relatedSize: ['default', 'small', 'large'],
   panelTheme: ['auto', 'light', 'dark'],
+  menuLanguage: ['auto', 'en', 'pt'],
+  watchedVideos: ['off', 'dim', 'hide'],
+  defaultSpeed: ['default', '0.5', '0.75', '1', '1.25', '1.5', '1.75', '2', '2.5', '3'],
+  defaultQuality: ['default', 'highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'],
 });
 
 /** Numeric ranges [min, max]; out-of-range values are clamped. */
 TF.RANGES = Object.freeze({
   uiScale: [80, 130],
   videosPerRow: [0, 8],
+  watchedThreshold: [10, 100],
   liveSkipSeconds: [1, 600],
   liveLongSkipSeconds: [1, 3600],
   liveEdgeMarginSeconds: [0, 30],
 });
+
+/** Free-text settings are capped so a bad import can't fill the userscript storage. */
+TF.MAX_TEXT = 50000;
+
+/** "Alt+Shift+KeyU": optional modifiers in this order, then a KeyboardEvent.code. */
+TF.SHORTCUT_RE = /^(Ctrl\+)?(Alt\+)?(Shift\+)?(Meta\+)?[A-Z][A-Za-z0-9]*$/;
 
 TF.STORAGE_KEY = 'unyoutube.settings';
 
@@ -105,41 +140,46 @@ TF.normalizeSettings = function normalizeSettings(raw) {
       out[key] = typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val) ? val.toLowerCase() : def;
     } else if (TF.ENUMS[key]) {
       out[key] = TF.ENUMS[key].includes(val) ? val : def;
+    } else if (key.startsWith('shortcut')) {
+      out[key] = val === '' || (typeof val === 'string' && TF.SHORTCUT_RE.test(val)) ? val : def;
     } else {
-      out[key] = typeof val === typeof def ? val : def;
+      out[key] = typeof val === 'string' ? val.slice(0, TF.MAX_TEXT) : def;
     }
   }
   return out;
 };
 
 TF.storage = {
-  get() {
+  get(key = TF.STORAGE_KEY) {
     try {
-      if (typeof GM_getValue === 'function') return GM_getValue(TF.STORAGE_KEY, null);
+      if (typeof GM_getValue === 'function') return GM_getValue(key, null);
     } catch (_) { /* fall through */ }
-    try { return JSON.parse(localStorage.getItem(TF.STORAGE_KEY)); } catch (_) { return null; }
+    try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; }
   },
-  set(value) {
+  set(value, key = TF.STORAGE_KEY) {
     try {
-      if (typeof GM_setValue === 'function') return GM_setValue(TF.STORAGE_KEY, value);
+      if (typeof GM_setValue === 'function') return GM_setValue(key, value);
     } catch (_) { /* fall through */ }
-    try { localStorage.setItem(TF.STORAGE_KEY, JSON.stringify(value)); } catch (_) { /* quota/private mode */ }
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* quota/private mode */ }
   },
 };
 
 TF.settings = TF.normalizeSettings(TF.storage.get());
 TF.listeners = new Set();
 
-TF.emitSettings = function emitSettings() {
+/** Listeners get (settings, changed), where changed(...keys) tells whether any of those keys has a new value. */
+TF.emitSettings = function emitSettings(prev) {
+  const changed = (...keys) => keys.some((k) => prev[k] !== TF.settings[k]);
   for (const fn of TF.listeners) {
-    try { fn(TF.settings); } catch (e) { console.error('[UnYouTube]', e); }
+    try { fn(TF.settings, changed); } catch (e) { console.error('[UnYouTube]', e); }
   }
 };
 
 TF.saveSettings = function saveSettings(patch) {
-  TF.settings = TF.normalizeSettings({ ...TF.settings, ...patch });
+  const prev = TF.settings;
+  TF.settings = TF.normalizeSettings({ ...prev, ...patch });
   TF.storage.set(TF.settings);
-  TF.emitSettings();
+  TF.emitSettings(prev);
 };
 
 TF.onSettings = (fn) => TF.listeners.add(fn);
@@ -152,8 +192,9 @@ TF.onSettings = (fn) => TF.listeners.add(fn);
 TF.reloadSettings = function reloadSettings(raw = TF.storage.get()) {
   const next = TF.normalizeSettings(raw);
   if (JSON.stringify(next) === JSON.stringify(TF.settings)) return false;
+  const prev = TF.settings;
   TF.settings = next;
-  TF.emitSettings();
+  TF.emitSettings(prev);
   return true;
 };
 
@@ -207,7 +248,8 @@ TF.onNavigate = function onNavigate(fn) {
 TF.injectStyle = function injectStyle(id, css) {
   let style = document.getElementById(id) || TF.pendingStyles.get(id);
   if (!style) style = TF.el('style', { id });
-  style.textContent = css;
+  // Rewriting identical CSS would still make the browser re-parse it and restyle the whole page.
+  if (style.textContent !== css) style.textContent = css;
   if (!style.isConnected) TF.attachStyle(style);
   return style;
 };

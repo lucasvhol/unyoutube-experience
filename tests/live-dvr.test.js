@@ -72,7 +72,7 @@ test('controls mount on a live watch page and seek through the player API', () =
 test('keyboard Alt+Left / Alt+End', () => {
   const { TF, window } = loadTF({ url: 'https://www.youtube.com/watch?v=x', html: PLAYER_HTML });
   const { calls } = fakePlayer(window, { current: 1000, start: 0, end: 1003 });
-  TF.liveDvr.init();
+  TF.shortcuts.init();
   TF.liveDvr.refresh();
   const press = (key) => window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key, altKey: true, bubbles: true }));
   press('ArrowLeft');

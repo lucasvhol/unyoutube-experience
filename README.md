@@ -1,12 +1,12 @@
 <div align="center">
-  <img src="./assets/icon.png" alt="UnYouTube Experience" width="112" />
+  <img src="./assets/icon-224.png" alt="UnYouTube Experience" width="112" />
   <h1>UnYouTube Experience</h1>
   <p><strong>Customize YouTube's look, cut the clutter, and rewind livestreams — without replacing YouTube's player.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-0.6.0-e5302f?style=flat-square" alt="Version 0.6.0" />
+    <img src="https://img.shields.io/badge/version-0.7.0-e5302f?style=flat-square" alt="Version 0.7.0" />
     <img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="MIT License" />
-    <img src="https://img.shields.io/badge/55_options_%2B_3_presets-2ea44f?style=flat-square" alt="55 options and 3 presets" />
+    <img src="https://img.shields.io/badge/76_options_%2B_3_presets-2ea44f?style=flat-square" alt="76 options and 3 presets" />
     <img src="https://img.shields.io/badge/runs_at-document--start-555555?style=flat-square" alt="Runs at document-start" />
     <img src="https://img.shields.io/badge/Tampermonkey_%7C_Violentmonkey-ready-00485b?style=flat-square" alt="Tampermonkey and Violentmonkey ready" />
   </p>
@@ -23,7 +23,7 @@
 
 ---
 
-UnYouTube Experience is a lightweight userscript that gives you **55 instant-apply settings** and **3 era-inspired presets** layered right on top of YouTube's current web app. Clean up Shorts and recommendations, switch to a sharper classic look, automate theater mode or redirects, and get dedicated rewind controls on livestreams — all with zero layout flicker on load.
+UnYouTube Experience is a lightweight userscript that gives you **76 instant-apply settings** and **3 era-inspired presets** layered right on top of YouTube's current web app. Clean up Shorts and recommendations, switch to a sharper classic look, automate theater mode or redirects, set a default speed and quality, filter watched videos and blocked channels, and get dedicated rewind controls on livestreams — all with zero layout flicker on load.
 
 ## Why UnYouTube?
 
@@ -33,7 +33,7 @@ Projects like [StarTube](https://github.com/lightbeam24/StarTube) (MIT) recreate
 | :--- | :---: | :---: | :---: |
 | **Native current player** | Yes | No (older player build) | **Yes** |
 | **Livestream rewind (DVR)** | Scrub bar only | Often broken | **Full controls + shortcuts** |
-| **Visual customization** | Minimal | Deep era recreation (`watch4`–`watch8`, `Channels3`) | **55 CSS/JS tweaks + 3 era-ish presets** |
+| **Visual customization** | Minimal | Deep era recreation (`watch4`–`watch8`, `Channels3`) | **76 CSS/JS tweaks + 3 era-ish presets** |
 | **No flash of default layout** | — | Varies | **Yes (`document-start` CSS)** |
 | **Open-source, single file** | — | Depends on closed-source V3 | **Yes (plain JS + CSS, MIT)** |
 
@@ -77,15 +77,16 @@ Every ongoing livestream on `/watch` or `/live` gets compact rewind controls mou
 One compact popover under the gear button, with three levels:
 
 1. **Quick toggles** (what opens first): every **Hide** option plus *Turn off autoplay* and the Home redirect, in a two-column grid that fits on one screen.
-2. **All settings**: a list of categories (Presets, Hide, Look, Top bar, Sidebar, Watch page, Livestreams, Menu), each with a preview of what it holds.
+2. **All settings**: a list of categories (Presets, Hide, Look, Top bar, Sidebar, Watch page, Playback, Filters, Livestreams, Shortcuts, Menu, Backup), each with a preview of what it holds.
 3. **A category**: its options with descriptions, plus a reset button. The back arrow (or <kbd>Esc</kbd>) goes up one level.
 
 - **Instant apply, no Save button** — toggle any switch, drag any slider, or pick a preset and watch the page update immediately.
 - **Live search from any level** — filters across section names, option labels, descriptions, *and* choice names (e.g., searching `Arial` finds Font; searching `DVR` finds Rewind controls).
 - **Theme-aware** — **Auto** follows YouTube's dark mode automatically, or lock it to **Light** or **Dark**.
+- **English and Portuguese** — follows YouTube's language, or pick one. Search finds the English names in either.
 - **Isolated UI** — rendered inside an open Shadow DOM so YouTube's CSS can't break the menu and the script's styles can't leak onto YouTube.
 - **Keyboard-friendly** — the search box is focused on open, YouTube's hotkeys (<kbd>K</kbd>, <kbd>J</kbd>, <kbd>L</kbd>, <kbd>F</kbd>, <kbd>/</kbd>) are suppressed while you're in the menu, and <kbd>Esc</kbd> clears search, then goes back a level, then closes. A click outside also closes it.
-- **Safe resets** — reset a single section from its footer, or restore all 55 settings from the **Presets** category.
+- **Safe resets** — reset a single section from its footer, or restore all 76 settings from the **Presets** category.
 
 ---
 
@@ -114,7 +115,11 @@ One click applies a cohesive look inspired by an era of YouTube. They are **appr
 > **What presets never overwrite:** Switching presets resets visual look options to defaults before applying the preset, but **keeps your personal choices** intact:
 > - Content hides: everything in the Hide tab except Ambient glow, End cards and Doodles
 > - Navigation & watch-page defaults: Logo destination, Home → Subscriptions redirect, Theater mode, Loop, Shorts in normal player, Skip idle pauses, Autoplay off
-> - Livestream DVR settings & menu preferences (theme, top-bar gear button)
+> - Playback, filters, shortcuts, livestream DVR settings and menu preferences
+
+**Your own presets:** under **Presets → My presets**, save the current settings under a name and load them with one click. They hold every setting except your blocked lists and channel speeds, so loading one never rolls those back.
+
+**Backup:** **Export to a file** writes all settings, lists and presets to one JSON file. Importing replaces your current settings and adds the presets.
 
 ---
 
@@ -143,11 +148,12 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | **Description** | Off | Hides the description box |
 | **Merch, tickets and offers** | Off | Hides merch shelves, ticket and offer modules |
 | **Fundraisers** | Off | Hides donation shelves |
+| **More videos in fullscreen** | Off | Hides the suggestion grid that slides up from the bottom in fullscreen |
 | **Ambient mode glow** | **On** | Turns off the colored glow behind the player |
 | **Whole top bar** | Off | Hides the masthead (<kbd>Alt</kbd>+<kbd>U</kbd> still opens the menu) |
 | **Notification bell** | Off | Hides the notifications button |
 | **Subscriptions** | Off | Hides Subscriptions sidebar entries and the Subscriptions feed |
-| **Explore / Trending** | Off | Hides the Explore section and Trending entries |
+| **Explore / Trending** | Off | Hides Trending, Gaming, Movies, Podcasts, Playables and the topic channels in the sidebar |
 | **"More from YouTube"** | Off | Hides the Music/Kids/Premium sidebar section |
 | **Logo Doodles** | Off | Hides holiday/event logo animations and keeps the standard logo |
 
@@ -159,7 +165,7 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | **Square avatars** | Off | Gives channel and profile avatars crisp `2px` corners |
 | **Font** | Default | Overrides UI font with **Roboto** or **Arial** (player text untouched) |
 | **UI scale** | `100%` | Zooms the interface from `80%` to `130%` (step `5%`) |
-| **Videos per row on Home** | Auto (`0`) | Locks the Home grid to `1`–`8` columns |
+| **Videos per row** | Auto (`0`) | Locks the grid on Home, Subscriptions and channel pages to `1`–`8` columns |
 | **Progress bar color** | Default | Custom hex color for playback bar, scrubber, volume handle, and watched bars |
 | **Classic loading spinner** | Off | Replaces the buffering animation with a simple rotating ring |
 | **Reduce animations** | Off | Disables UI transition and animation delays (player untouched) |
@@ -195,6 +201,26 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 
 > ReRoute Web has the same Shorts and Home redirects as tweaks. With both scripts on, only the first one to act redirects the page.
 
+### Playback
+| Option | Default | What it does |
+| :--- | :---: | :--- |
+| **Default speed** `JS` | YouTube default | Starts every video at `0.5x`–`3x`. A speed you pick by hand sticks for that video. Live streams always play at `1x` |
+| **Preferred quality** `JS` | YouTube default | `144p`–`4320p`, or the best available one below it |
+| **Speed buttons in the player** `JS` | Off | `−` / `1.25x` / `+` in the control bar; click the number to reset |
+| **Remember speed per channel** `JS` | Off | Saves the speed you pick (after 1.5 s) and reuses it on that channel |
+| **Channel speeds** | — | The saved list, one `channelId = speed # name` per line. Delete a line to forget it |
+
+### Filters
+| Option | Default | What it does |
+| :--- | :---: | :--- |
+| **Watched videos** `JS` | Show | **Dim** or **Hide** videos you already watched. Search, history and playlists are left alone |
+| **Counts as watched from** | `90%` | `10–100%`, from the red bar on the thumbnail |
+| **Hide live streams / upcoming videos / past streams** `JS` | Off | Only on the Subscriptions feed |
+| **Channels** `JS` | — | Hides videos by `@handle`, channel link or exact name, one per line. The channel's own page still works |
+| **Words in the title** `JS` | — | Hides videos whose title contains the text, or matches a `/regular expression/`, one per line |
+
+> YouTube marks upcoming videos and past streams only with translated text, so those two filters work with YouTube in English, Portuguese or Spanish. A related video shows only its channel's name, so block by name to catch it there too.
+
 ### Livestreams & Menu
 | Option | Default | Range / Choices |
 | :--- | :---: | :--- |
@@ -202,12 +228,15 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | **Short skip** | `10s` | `1–60s` |
 | **Long skip** | `60s` | `5–600s` (step `5s`) |
 | **Snap to live within** | `3s` | `0–30s` |
+| **Menu language** | Auto | Auto / English / Português |
 | **Menu theme** | Auto | Auto / Light / Dark |
-| **Gear button in the top bar** | **On** | On / Off (<kbd>Alt</kbd>+<kbd>U</kbd> always works) |
+| **Gear button in the top bar** | **On** | On / Off (the shortcut always works) |
 
 ---
 
 ## Keyboard Shortcuts
+
+All of these except <kbd>Esc</kbd> can be changed or turned off under **All settings → Shortcuts**, where you can also set keys for slower, faster and reset speed.
 
 | Shortcut | Action |
 | :--- | :--- |
@@ -256,10 +285,15 @@ Source files live in `src/` and are concatenated into `unyoutube.user.js` by `bu
 | File | Responsibility |
 | :--- | :--- |
 | `src/core.js` | Defaults, enums/ranges, normalization, storage (`GM_getValue` / `localStorage`), Trusted Types DOM builder, navigation hooks |
+| `src/i18n.js` | Portuguese menu texts, keyed by the English text |
 | `src/layout.js` | Pure CSS rule builders injected at `document-start` |
 | `src/live-dvr.js` | Live window math, player API / `<video>` fallback, control bar UI, keyboard shortcuts |
 | `src/features.js` | Runtime behaviors (logo target, redirects, Shorts → watch, theater, loop, idle guard, expand subscriptions, autoplay off) |
+| `src/shortcuts.js` | Customizable keyboard shortcuts |
+| `src/playback.js` | Default speed and quality, per-channel speed, speed buttons |
+| `src/filters.js` | Watched, channel, title and Subscriptions filters |
 | `src/presets.js` | Era presets and preserved-setting merge logic |
+| `src/backup.js` | Saved presets, export and import |
 | `src/settings-panel.js` | Shadow DOM settings popover (quick toggles → categories → options), inline SVG icons, live search, top-bar gear button |
 | `src/main.js` | Entry point wiring everything together |
 
@@ -270,19 +304,24 @@ npm install
 python build.py          # rebuild unyoutube.user.js from src/
 python build.py --check  # verify the built file is up to date (CI)
 npm test                 # run node:test + jsdom suite
+node scripts/check-live.js   # try the built script on the real youtube.com (needs Playwright)
 ```
+
+The unit tests only see our own markup, so they can't tell when YouTube renames something. `check-live.js` does: it runs every Monday in GitHub Actions and fails when an option stops having an effect. If YouTube shows a consent or bot page instead, the run is skipped with a warning.
 
 ### Adding a New Option
 
 1. Add its default value to `TF.DEFAULTS` in `src/core.js` (plus `TF.ENUMS` or `TF.RANGES` if it's a select or number).
 2. Add its CSS rule to `src/layout.js` (`TF.LAYOUT_RULES` for booleans, `TF.LAYOUT_VALUE_RULES` otherwise), or implement JS behavior in `src/features.js` / `src/live-dvr.js`.
 3. Add a matching entry in `TF.SETTINGS_SCHEMA` in `src/settings-panel.js`.
-4. Run `python build.py && npm test` — the test suite verifies that defaults, schema entries, and presets stay in sync.
+4. Add the Portuguese texts to `TF.PT` in `src/i18n.js`, and the key to `TF.PRESET_KEEP` if built-in presets should not touch it.
+5. Run `python build.py && npm test` — the test suite verifies that defaults, schema entries, and presets stay in sync.
 
 ### Implementation Constraints
 
 - **Trusted Types compliant:** YouTube enforces Trusted Types, so `innerHTML` throws. Build all DOM nodes through `TF.el` (`createElement` / `textContent` only).
 - **Safe storage normalization:** `TF.normalizeSettings` drops unknown keys, validates hex colors and enums, and clamps numeric ranges on read and write.
+- **Reduce animations stays at `0s`:** with `0.01ms`, inherited properties transition level by level and YouTube freezes.
 - **No external assets or build dependencies:** Settings icons are crisp inline SVGs; the script runs cleanly with zero runtime dependencies.
 
 ---

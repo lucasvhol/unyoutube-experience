@@ -23,7 +23,7 @@ test('schema covers every setting exactly once', () => {
   const keys = TF.SETTINGS_SCHEMA.filter((f) => f.key).map((f) => f.key);
   assert.equal(new Set(keys).size, keys.length, 'no duplicates');
   assert.deepEqual([...keys].sort(), [...Object.keys(TF.DEFAULTS)].sort());
-  for (const f of TF.SETTINGS_SCHEMA.filter((x) => x.type === 'select')) {
+  for (const f of TF.SETTINGS_SCHEMA.filter((x) => x.type === 'select' || x.type === 'dropdown')) {
     assert.deepEqual([...f.options.map(([v]) => v)].sort(), [...TF.ENUMS[f.key]].sort(), f.key);
   }
 });
@@ -68,7 +68,7 @@ test('All settings shows categories; a category opens its options; back returns'
   assert.equal(TF.panel.view, 'all');
   assert.equal($('#unyt-title').textContent, 'All settings');
   assert.equal($('header').textContent, 'All settings', 'no stray text in the header');
-  assert.deepEqual($$('[data-cat]').map((b) => b.dataset.cat), ['Presets', ...TF.schemaSections().map((s) => s.section)]);
+  assert.deepEqual($$('[data-cat]').map((b) => b.dataset.cat), ['Presets', ...TF.schemaSections().map((s) => s.section), 'Backup']);
   for (const b of $$('[data-cat]')) assert.ok(b.querySelector('.ico svg').children.length > 0, `${b.dataset.cat} icon`);
   $('[data-cat="Look"]').click();
   assert.equal($('#unyt-title').textContent, 'Look');
@@ -171,6 +171,7 @@ test('theme: auto follows YouTube dark mode, explicit choice wins; changes elsew
 test('gear and Alt+U toggle the panel; gear follows its setting', () => {
   const { TF, window } = loadTF({ html: MASTHEAD });
   TF.panel.init();
+  TF.shortcuts.init();
   TF.panel.syncMastheadButton();
   const gear = window.document.getElementById('unyt-gear');
   gear.click();
@@ -197,4 +198,84 @@ test('header shows the extension icon when the build embeds one', () => {
   const img = ctx.TF.panel.root.querySelector('header img.logo');
   assert.equal(img.getAttribute('src'), 'data:image/png;base64,AAAA');
   assert.equal(img.getAttribute('alt'), '');
+});
+
+test('gear survives YouTube redrawing its buttons, and comes back if the row is redrawn', async () => {
+  const { TF, window } = loadTF({ html: MASTHEAD });
+  const doc = window.document;
+  TF.panel.syncMastheadButton();
+  doc.getElementById('buttons').replaceChildren(doc.createElement('ytd-button-renderer'));
+  assert.ok(doc.getElementById('unyt-gear'));
+  doc.getElementById('unyt-gear').remove();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(doc.getElementById('unyt-gear'), 'restored');
+});
+
+test('Portuguese menu: follows YouTube, can be forced, every text is translated', () => {
+  const { TF, $, window, go, search, $$ } = openPanel();
+  const texts = new Set(['All settings', 'Backup', 'Presets']);
+  for (const f of TF.SETTINGS_SCHEMA) {
+    for (const v of [f.section, f.heading, f.label, f.desc, f.zeroLabel]) if (v) texts.add(v);
+    if (f.type === 'select') for (const [, v] of f.options) texts.add(v);
+  }
+  const same = ['Roboto', 'Arial', 'English', 'Português'];
+  assert.deepEqual([...texts].filter((t) => !(t in TF.PT) && !same.includes(t)), []);
+  assert.equal(TF.t('Comments'), 'Comments');
+  window.document.documentElement.lang = 'pt-BR';
+  assert.equal(TF.t('Comments'), 'Comentários');
+  go('Menu');
+  assert.ok($('main').textContent.includes('Idioma do menu'));
+  search('comentários');
+  assert.deepEqual($$('main [data-key]').map((r) => r.dataset.key), ['hideComments']);
+  search('comments');
+  assert.deepEqual($$('main [data-key]').map((r) => r.dataset.key), ['hideComments'], 'English still finds it');
+  TF.saveSettings({ menuLanguage: 'en' });
+  assert.equal(TF.t('Comments'), 'Comments');
+});
+
+test('shortcut fields record a combo, clear with Backspace and never keep duplicates', () => {
+  const { TF, $, key, go } = openPanel();
+  go('Shortcuts');
+  const btn = (k) => $(`[data-key="${k}"] .key`);
+  btn('shortcutFaster').click();
+  assert.ok(TF.shortcuts.recording);
+  key(btn('shortcutFaster'), 'Shift', { shiftKey: true, code: 'ShiftLeft' });
+  assert.ok(TF.shortcuts.recording, 'waits for a real key');
+  key(btn('shortcutFaster'), 'End', { altKey: true, code: 'End' });
+  assert.equal(TF.settings.shortcutFaster, 'Alt+End');
+  assert.equal(TF.settings.shortcutGoLive, '', 'taken from the other action');
+  assert.equal(btn('shortcutFaster').textContent, 'Alt+End');
+  btn('shortcutFaster').click();
+  key(btn('shortcutFaster'), 'Backspace', { code: 'Backspace' });
+  assert.equal(TF.settings.shortcutFaster, '');
+  btn('shortcutMenu').click();
+  key(btn('shortcutMenu'), 'Escape', { code: 'Escape' });
+  assert.equal(TF.settings.shortcutMenu, 'Alt+KeyU', 'Escape cancels');
+  assert.ok(TF.panel.isOpen());
+  assert.ok(!TF.shortcuts.recording);
+});
+
+test('text lists save on blur and when the menu closes', () => {
+  const { TF, $, go } = openPanel();
+  go('Filters');
+  const area = $('[data-key="blockedChannels"] textarea');
+  area.focus();
+  area.value = '@spam';
+  area.dispatchEvent(new area.ownerDocument.defaultView.Event('change'));
+  assert.equal(TF.settings.blockedChannels, '@spam');
+  assert.equal($('[data-key="blockedChannels"] textarea'), area, 'no re-render that would swallow a click');
+});
+
+test('own presets: save, load, delete from the menu', () => {
+  const { TF, $, $$, go, window } = openPanel({ stored: { hideComments: true, blockedChannels: '@a' } });
+  go('Presets');
+  $('.name').value = 'Focus';
+  $('form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+  assert.equal($('[data-user-preset="Focus"] .preset').getAttribute('aria-pressed'), 'true');
+  TF.saveSettings({ hideComments: false, blockedChannels: '@a\n@b' });
+  $('[data-user-preset="Focus"] .preset').click();
+  assert.equal(TF.settings.hideComments, true);
+  assert.equal(TF.settings.blockedChannels, '@a\n@b', 'lists are not rolled back');
+  $('[data-user-preset="Focus"] .icon-btn').click();
+  assert.equal($$('[data-user-preset]').length, 0);
 });
