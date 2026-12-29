@@ -28,12 +28,18 @@ test('schema covers every setting exactly once', () => {
   }
 });
 
-test('quick view lists every Hide option plus quick fields, grouped', () => {
+const HIDE_HEADINGS = ['Hide in feeds and search', 'Hide on watch page', 'Hide in top bar and sidebar'];
+const ALL_SETTINGS_ONLY = ['hideChannelRow', 'hideActions', 'hideDescription', 'hideMerch', 'hideFundraiser', 'hideFullscreenGrid'];
+
+test('quick view lists the everyday Hide options plus quick fields, grouped', () => {
   const { TF } = loadTF();
   const groups = TF.quickGroups();
-  assert.deepEqual(plain(groups.map((g) => g.heading)), ['Feeds and search', 'Watch page', 'Top bar and sidebar', 'Behavior']);
+  assert.deepEqual(plain(groups.map((g) => g.heading)), [...HIDE_HEADINGS, 'Behavior']);
   const keys = groups.flatMap((g) => g.fields.map((f) => f.key));
-  for (const f of TF.schemaSections().find((s) => s.section === 'Hide').fields) assert.ok(keys.includes(f.key), f.key);
+  const hide = plain(TF.schemaSections().find((s) => s.section === 'Hide').fields.map((f) => f.key));
+  assert.deepEqual(hide.filter((k) => !keys.includes(k)), ALL_SETTINGS_ONLY);
+  assert.ok(keys.length >= 16 && keys.length <= 20, `${keys.length} options`);
+  assert.equal(groups[1].fields[0].key, 'hideSidebar', 'the broadest watch page option comes first');
   assert.ok(keys.includes('disableAutoplay') && keys.includes('homeRedirect'));
   assert.equal(new Set(keys).size, keys.length, 'no duplicates');
 });
@@ -62,6 +68,65 @@ test('quick toggles apply instantly, persist and keep focus', () => {
   assert.equal(TF.settings.homeRedirect, 'subscriptions');
 });
 
+test('options kept out of the quick view are still in search and in All settings', () => {
+  const { TF, $, $$, search, go } = openPanel();
+  for (const key of ALL_SETTINGS_ONLY) {
+    assert.equal($(`main [data-key="${key}"]`), null, `${key} not in the quick view`);
+    search(TF.SETTINGS_SCHEMA.find((f) => f.key === key).label);
+    assert.ok($$('main [data-key]').some((r) => r.dataset.key === key), `${key} found by search`);
+    search('');
+  }
+  go('Hide');
+  for (const key of ALL_SETTINGS_ONLY) assert.ok($(`main [data-key="${key}"]`), `${key} in All settings`);
+});
+
+test('hiding groups show a live count of their switches that are on', () => {
+  const { TF, $, $$ } = openPanel({ stored: { disableAmbientMode: false, hideMerch: true } });
+  const titles = () => $$('main h2').map((h) => h.textContent);
+  const [feeds, watch, bars] = HIDE_HEADINGS;
+  assert.deepEqual(titles(), [feeds, `${watch} 1 hidden`, bars, 'Behavior'], 'nothing at zero; options that are not listed do not count');
+  $('[data-key="hideShorts"] input').click();
+  $('[data-key="hideMixes"] input').click();
+  assert.equal(titles()[0], `${feeds} 2 hidden`);
+  $('[data-key="hideMixes"] input').click();
+  assert.equal(titles()[0], `${feeds} 1 hidden`);
+  $('[data-key="disableAutoplay"] input').click();
+  assert.equal(titles()[3], 'Behavior', 'behavior is not counted as hidden');
+  TF.saveSettings({ menuLanguage: 'pt', hideMixes: true });
+  assert.equal(titles()[0], 'Ocultar nos feeds e na busca 2 ocultos');
+});
+
+test('Whole right sidebar grays out what it covers and keeps the saved values', () => {
+  const { TF, $, $$, search, window } = openPanel({ stored: { hideLiveChat: true } });
+  const sidebar = () => $('[data-key="hideSidebar"] input');
+  const disabled = () => $$('main input:disabled').map((i) => i.closest('[data-key]').dataset.key);
+  assert.deepEqual(disabled(), []);
+  sidebar().focus();
+  sidebar().click();
+  assert.deepEqual(disabled(), ['hideRelated', 'hideLiveChat', 'hidePlaylist']);
+  assert.equal(TF.panel.root.activeElement, sidebar(), 'focus kept');
+  assert.equal($('[data-key="hideRelated"]').title, 'Already hidden by "Whole right sidebar"');
+  $('[data-key="hideRelated"] input').click();
+  $('[data-key="hideLiveChat"] label').click();
+  const saved = () => { const s = JSON.parse(window.localStorage.getItem('unyoutube.settings')); return [s.hideRelated, s.hideLiveChat, s.hidePlaylist]; };
+  assert.deepEqual(saved(), [false, true, false]);
+  assert.ok($('[data-key="hideLiveChat"] input').checked, 'still shows its own value');
+  search('playlist panel');
+  assert.deepEqual(disabled(), ['hidePlaylist'], 'same in search results');
+  assert.match($('[data-key="hidePlaylist"] .desc').textContent, /Already hidden by/);
+  search('');
+  sidebar().click();
+  assert.deepEqual(disabled(), []);
+  assert.deepEqual(saved(), [false, true, false]);
+});
+
+test('focus moves to search when another tab grays out the focused option', () => {
+  const { TF, $ } = openPanel();
+  $('[data-key="hideRelated"] input').focus();
+  TF.saveSettings({ hideSidebar: true });
+  assert.equal(TF.panel.root.activeElement, $('.search'));
+});
+
 test('All settings shows categories; a category opens its options; back returns', () => {
   const { TF, $, $$ } = openPanel();
   $('[data-action="all-settings"]').click();
@@ -82,7 +147,7 @@ test('All settings shows categories; a category opens its options; back returns'
 test('Hide category shows sub-headings and descriptions', () => {
   const { TF, $$, go } = openPanel();
   go('Hide');
-  assert.deepEqual($$('main h2').map((h) => h.textContent), ['Feeds and search', 'Watch page', 'Top bar and sidebar']);
+  assert.deepEqual($$('main h2').map((h) => h.textContent), HIDE_HEADINGS);
   assert.equal($$('main .row').length, TF.schemaSections().find((s) => s.section === 'Hide').fields.length);
   assert.ok($$('main .row .desc').length > 0);
 });
@@ -213,7 +278,7 @@ test('gear survives YouTube redrawing its buttons, and comes back if the row is 
 
 test('Portuguese menu: follows YouTube, can be forced, every text is translated', () => {
   const { TF, $, window, go, search, $$ } = openPanel();
-  const texts = new Set(['All settings', 'Backup', 'Presets']);
+  const texts = new Set(['All settings', 'Backup', 'Presets', 'Behavior', '1 hidden', '{n} hidden', 'Already hidden by']);
   for (const f of TF.SETTINGS_SCHEMA) {
     for (const v of [f.section, f.heading, f.label, f.desc, f.zeroLabel]) if (v) texts.add(v);
     if (f.type === 'select') for (const [, v] of f.options) texts.add(v);

@@ -4,7 +4,7 @@
   <p><strong>Customize YouTube's look, cut the clutter, and rewind livestreams — without replacing YouTube's player.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-0.7.1-e5302f?style=flat-square" alt="Version 0.7.1" />
+    <img src="https://img.shields.io/badge/version-0.8.0-e5302f?style=flat-square" alt="Version 0.8.0" />
     <img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="MIT License" />
     <img src="https://img.shields.io/badge/76_options_%2B_3_presets-2ea44f?style=flat-square" alt="76 options and 3 presets" />
     <img src="https://img.shields.io/badge/runs_at-document--start-555555?style=flat-square" alt="Runs at document-start" />
@@ -76,7 +76,7 @@ Every ongoing livestream on `/watch` or `/live` gets compact rewind controls mou
 
 One compact popover under the gear button, with three levels:
 
-1. **Quick toggles** (what opens first): every **Hide** option plus *Turn off autoplay* and the Home redirect, in a two-column grid that fits on one screen.
+1. **Quick toggles** (what opens first): the everyday **Hide** options plus *Turn off autoplay* and the Home redirect, in a two-column grid that fits on one screen. Each hiding group shows how many of its switches are on.
 2. **All settings**: a list of categories (Presets, Hide, Look, Top bar, Sidebar, Watch page, Playback, Filters, Livestreams, Shortcuts, Menu, Backup), each with a preview of what it holds.
 3. **A category**: its options with descriptions, plus a reset button. The back arrow (or <kbd>Esc</kbd>) goes up one level.
 
@@ -128,7 +128,7 @@ One click applies a cohesive look inspired by an era of YouTube. They are **appr
 Pure CSS options inject at **`document-start`** so you never see a flash of the default layout. Options marked **`JS`** use lightweight runtime behavior.
 
 ### Hide
-Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (also all on the first screen of the menu).
+Grouped into **Hide in feeds and search**, **Hide on watch page**, and **Hide in top bar and sidebar**. The everyday ones are also on the first screen of the menu; those marked † are only in **All settings** and search.
 
 | Option | Default | What it does |
 | :--- | :---: | :--- |
@@ -136,20 +136,20 @@ Grouped into **Feeds and search**, **Watch page**, and **Top bar and sidebar** (
 | **Shorts** | Off | Removes Shorts shelves, Home/channel tabs, sidebar entries, and search results |
 | **Mixes** | Off | Hides auto-generated "Mix" playlists in feeds, search, and related |
 | **Recommendations in search results** | Off | Hides "People also watched", "For you", and shelf rows in search |
+| **Whole right sidebar** | Off | Hides the entire right column: related, playlist, and chat, also when a narrow window moves them below the player. While it is on, the next three options are grayed out and keep their values |
 | **Related videos** | Off | Clears the recommendation list on watch pages |
-| **Whole right sidebar** | Off | Hides the entire right column: related, playlist, and chat |
-| **Comments** | Off | Hides the comment section below videos |
 | **Live chat** | Off | Hides the live chat panel |
 | **Playlist panel** | Off | Hides the playlist/queue panel on watch pages |
+| **Comments** | Off | Hides the comment section below videos |
 | **End screen and info cards** | **On** | Hides end-screen video grids and corner info-card teasers |
 | **Everything below the player** | Off | Hides title, channel row, buttons, and description |
-| **Channel and Subscribe row** | Off | Hides the channel name, avatar, and Subscribe button |
-| **Like, Share and Save buttons** | Off | Hides the action bar under the video |
-| **Description** | Off | Hides the description box |
-| **Merch, tickets and offers** | Off | Hides merch shelves, ticket and offer modules |
-| **Fundraisers** | Off | Hides donation shelves |
-| **More videos in fullscreen** | Off | Hides the suggestion grid that slides up from the bottom in fullscreen |
 | **Ambient mode glow** | **On** | Turns off the colored glow behind the player |
+| **Channel and Subscribe row** † | Off | Hides the channel name, avatar, and Subscribe button |
+| **Like, Share and Save buttons** † | Off | Hides the action bar under the video |
+| **Description** † | Off | Hides the description box |
+| **Merch, tickets and offers** † | Off | Hides merch shelves, ticket and offer modules |
+| **Fundraisers** † | Off | Hides donation shelves |
+| **More videos in fullscreen** † | Off | Hides the suggestion grid that slides up from the bottom in fullscreen |
 | **Whole top bar** | Off | Hides the masthead (<kbd>Alt</kbd>+<kbd>U</kbd> still opens the menu) |
 | **Notification bell** | Off | Hides the notifications button |
 | **Subscriptions** | Off | Hides Subscriptions sidebar entries and the Subscriptions feed |

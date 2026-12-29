@@ -9,13 +9,14 @@ test('no options enabled yields empty CSS', () => {
   assert.equal(TF.buildLayoutCss(off), '');
 });
 
-test('each toggle adds only its own rule', () => {
+test('each toggle adds only its own rule, plus those of the options it covers', () => {
   const { TF } = loadTF();
   const base = TF.normalizeSettings({ hideEndCards: false, disableAmbientMode: false });
   for (const key of Object.keys(TF.LAYOUT_RULES)) {
     const css = TF.buildLayoutCss({ ...base, [key]: true });
     assert.match(css, new RegExp(`/\\* ${key} \\*/`));
-    assert.equal((css.match(/\/\* \w+ \*\//g) || []).length, 1, key);
+    const covered = Object.keys(TF.COVERED_BY).filter((k) => TF.COVERED_BY[k] === key);
+    assert.deepEqual((css.match(/(?<=\/\* )\w+(?= \*\/)/g) || []).sort(), [key, ...covered].sort(), key);
   }
 });
 
@@ -127,6 +128,19 @@ test('sidebar hides work when everything sits in one section', () => {
   assert.equal(visible({ hideMoreFromYouTube: true }), 'home friend more gaming movies');
   assert.equal(visible({ hideExplore: true, hideMoreFromYouTube: true }), 'home friend');
   assert.equal(visible({ hideSubscriptions: true }), 'home more music gaming movies');
+});
+
+test('Whole right sidebar also hides related, chat and playlist below the player (narrow windows)', () => {
+  const { TF, window } = loadTF({ html: `<!doctype html><html><head></head><body><ytd-watch-flexy><div id="below">
+    <ytd-watch-metadata></ytd-watch-metadata>
+    <div id="chat-container"><ytd-live-chat-frame id="chat"></ytd-live-chat-frame></div>
+    <ytd-playlist-panel-renderer id="playlist"></ytd-playlist-panel-renderer>
+    <div id="related"><ytd-watch-next-secondary-results-renderer></ytd-watch-next-secondary-results-renderer></div>
+  </div></ytd-watch-flexy></body></html>` });
+  const display = (sel) => window.getComputedStyle(window.document.querySelector(sel)).display;
+  TF.injectStyle('t', TF.buildLayoutCss(TF.normalizeSettings({ hideSidebar: true })));
+  for (const sel of ['#chat-container', '#chat', '#playlist', '#related > *']) assert.equal(display(sel), 'none', sel);
+  assert.notEqual(display('ytd-watch-metadata'), 'none');
 });
 
 test('search recommendations rule keeps chapter rows inside results', () => {

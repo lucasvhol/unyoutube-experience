@@ -150,11 +150,17 @@ TF.LAYOUT_VALUE_RULES = {
   },
 };
 
+/**
+ * Hide options that a broader one already covers: { option: broader option }. The broader option applies their CSS too,
+ * because in narrow windows YouTube moves these out of the right column to below the player. The menu grays them out.
+ */
+TF.COVERED_BY = Object.freeze({ hideRelated: 'hideSidebar', hideLiveChat: 'hideSidebar', hidePlaylist: 'hideSidebar' });
+
 /** Build the full CSS text for a settings object. Pure function (unit-tested). */
 TF.buildLayoutCss = function buildLayoutCss(s) {
   const parts = [];
   for (const [key, css] of Object.entries(TF.LAYOUT_RULES)) {
-    if (s[key]) parts.push(`/* ${key} */${css}`);
+    if (s[key] || s[TF.COVERED_BY[key]]) parts.push(`/* ${key} */${css}`);
   }
   // With both groups of links gone, the sidebar's "More" section would be an empty header.
   if (s.hideExplore && s.hideMoreFromYouTube) {
