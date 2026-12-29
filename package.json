@@ -5,7 +5,7 @@
   "description": "Customizable YouTube layout userscript with livestream rewind controls",
   "license": "MIT",
   "scripts": {
-    "build": "python3 build.py",
+    "build": "python3 scripts/build.py",
     "test": "node --test tests/*.test.js"
   },
   "devDependencies": {

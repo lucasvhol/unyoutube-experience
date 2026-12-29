@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const SCRIPT = fs.readFileSync(path.join(__dirname, '..', 'unyoutube.user.js'), 'utf8');
+const SCRIPT = fs.readFileSync(path.join(__dirname, '..', 'dist', 'unyoutube.user.js'), 'utf8');
 const VIDEO = '/watch?v=jNQXAC9IVRw'; // "Me at the zoo", the oldest video on YouTube
 
 /** Each page runs with its own settings. check() runs in the page and returns { 'what should hold': boolean }. */
