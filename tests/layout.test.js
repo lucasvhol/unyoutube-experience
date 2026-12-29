@@ -139,3 +139,16 @@ test('search recommendations rule keeps chapter rows inside results', () => {
   assert.notEqual(display('chapters'), 'none');
   assert.equal(display('recs'), 'none');
 });
+
+test('hideMiniGuide also hides the shrunken sidebar, never the open one', () => {
+  const html = '<!doctype html><html><head></head><body><ytd-app><tp-yt-app-drawer id="guide" persistent opened></tp-yt-app-drawer></ytd-app></body></html>';
+  const { TF, window } = loadTF({ html });
+  TF.injectStyle('t', TF.buildLayoutCss(TF.normalizeSettings({ hideMiniGuide: true })));
+  const [app, drawer] = ['ytd-app', '#guide'].map((s) => window.document.querySelector(s));
+  const shown = () => window.getComputedStyle(drawer).display !== 'none';
+  assert.ok(shown(), 'open sidebar');
+  app.setAttribute('mini-guide-visible', '');
+  assert.ok(!shown(), 'shrunk to icons');
+  drawer.removeAttribute('persistent');
+  assert.ok(shown(), 'narrow windows: the sidebar opens over the page');
+});

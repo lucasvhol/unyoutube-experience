@@ -4,7 +4,7 @@
   <p><strong>Customize YouTube's look, cut the clutter, and rewind livestreams — without replacing YouTube's player.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-0.7.0-e5302f?style=flat-square" alt="Version 0.7.0" />
+    <img src="https://img.shields.io/badge/version-0.7.1-e5302f?style=flat-square" alt="Version 0.7.1" />
     <img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="MIT License" />
     <img src="https://img.shields.io/badge/76_options_%2B_3_presets-2ea44f?style=flat-square" alt="76 options and 3 presets" />
     <img src="https://img.shields.io/badge/runs_at-document--start-555555?style=flat-square" alt="Runs at document-start" />
