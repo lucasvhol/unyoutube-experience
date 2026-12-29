@@ -6,7 +6,10 @@ TF.PRESET_KEEP = Object.freeze(['hideShorts', 'hideComments', 'hideRelated', 'li
   'panelTheme', 'mastheadButton', 'hideSearchRecs', 'shortsToWatch', 'preventIdle', 'disableAutoplay',
   'hideHomeFeed', 'hideMixes', 'hideSidebar', 'hideLiveChat', 'hidePlaylist', 'hideVideoInfo', 'hideChannelRow',
   'hideActions', 'hideDescription', 'hideMerch', 'hideFundraiser', 'hideTopBar', 'hideNotifications',
-  'hideSubscriptions', 'hideExplore', 'hideMoreFromYouTube']);
+  'hideSubscriptions', 'hideExplore', 'hideMoreFromYouTube', 'hideFullscreenGrid', 'defaultSpeed', 'channelSpeedMemory',
+  'channelSpeeds', 'speedButtons', 'defaultQuality', 'watchedVideos', 'watchedThreshold', 'hideSubsLive', 'hideSubsUpcoming',
+  'hideSubsPast', 'blockedChannels', 'blockedKeywords', 'shortcutMenu', 'shortcutRewind', 'shortcutForward', 'shortcutGoLive',
+  'shortcutSlower', 'shortcutFaster', 'shortcutSpeedReset', 'menuLanguage']);
 
 TF.PRESETS = Object.freeze({
   modern: {

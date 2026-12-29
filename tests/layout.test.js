@@ -23,7 +23,7 @@ test('videosPerRow and accentColor generate parameterized CSS', () => {
   const { TF } = loadTF();
   const css = TF.buildLayoutCss(TF.normalizeSettings({ videosPerRow: 6, accentColor: '#00ff88' }));
   assert.match(css, /--ytd-rich-grid-items-per-row: 6/);
-  assert.match(css, /repeat\(6,/);
+  assert.doesNotMatch(css, /display: grid/, 'YouTube lays out its own grid');
   assert.match(css, /background: #00ff88 !important/);
 });
 
@@ -47,7 +47,7 @@ test('value rules are empty at defaults and emit CSS otherwise', () => {
   assert.match(css, /zoom: 0\.9/);
   assert.match(css, /#buttons > ytd-button-renderer \{ display: none/);
   assert.match(css, /width: 120px/);
-  assert.match(TF.buildLayoutCss(TF.normalizeSettings({ createButton: 'icon' })), /button-text-content \{ display: none/);
+  assert.match(TF.buildLayoutCss(TF.normalizeSettings({ createButton: 'icon' })), /ytSpecButtonShapeNextButtonTextContent[^{]*\{ display: none/);
 });
 
 test('enum and range settings are validated', () => {
@@ -64,6 +64,7 @@ test('reduceAnimations never touches the player', () => {
   const { TF } = loadTF();
   const css = TF.buildLayoutCss(TF.normalizeSettings({ reduceAnimations: true, hideEndCards: false, disableAmbientMode: false }));
   assert.match(css, /animation-duration: 0s/);
+  assert.match(css, /transition-duration: 0s/, 'tiny non-zero values freeze YouTube');
   assert.match(css, /:not\(#movie_player \*\)/);
 });
 
@@ -100,4 +101,41 @@ test('hide rules match the elements they target and leave neighbors alone', () =
   assert.ok(!shown('[data-t="more"]'), 'More from YouTube');
   for (const t of ['owner', 'actions', 'desc', 'mix']) assert.ok(!shown(`[data-t="${t}"]`), t);
   assert.ok(shown('[data-t="video"]'), 'normal videos stay');
+});
+
+test('sidebar hides work when everything sits in one section', () => {
+  const entry = (href, id) => `<ytd-guide-entry-renderer data-t="${id}"><a href="${href}">x</a></ytd-guide-entry-renderer>`;
+  const html = `<!doctype html><html><head></head><body><ytd-guide-section-renderer data-t="all">${entry('/', 'home')}
+    <ytd-guide-collapsible-section-entry-renderer data-t="subs"><ytd-guide-entry-renderer id="header-entry"><a href="/feed/subscriptions">S</a></ytd-guide-entry-renderer>
+      ${entry('/@friend', 'friend')}</ytd-guide-collapsible-section-entry-renderer>
+    <ytd-guide-collapsible-section-entry-renderer data-t="more"><ytd-guide-entry-renderer id="header-entry"><a>More</a></ytd-guide-entry-renderer>
+      ${entry('https://music.youtube.com/', 'music')}${entry('/gaming', 'gaming')}${entry('/feed/storefront?bp=x', 'movies')}
+    </ytd-guide-collapsible-section-entry-renderer></ytd-guide-section-renderer></body></html>`;
+  const { TF, window } = loadTF({ html });
+  const shown = (t) => {
+    for (let n = window.document.querySelector(`[data-t="${t}"]`); n && n !== window.document; n = n.parentNode) {
+      if (window.getComputedStyle(n).display === 'none') return false;
+    }
+    return true;
+  };
+  const visible = (settings) => {
+    TF.injectStyle('t', TF.buildLayoutCss(TF.normalizeSettings(settings)));
+    return ['home', 'friend', 'more', 'music', 'gaming', 'movies'].filter(shown).join(' ');
+  };
+  assert.equal(visible({}), 'home friend more music gaming movies');
+  assert.equal(visible({ hideExplore: true }), 'home friend more music');
+  assert.equal(visible({ hideMoreFromYouTube: true }), 'home friend more gaming movies');
+  assert.equal(visible({ hideExplore: true, hideMoreFromYouTube: true }), 'home friend');
+  assert.equal(visible({ hideSubscriptions: true }), 'home more music gaming movies');
+});
+
+test('search recommendations rule keeps chapter rows inside results', () => {
+  const html = `<!doctype html><html><head></head><body><ytd-search>
+    <ytd-video-renderer><ytd-horizontal-card-list-renderer id="chapters"></ytd-horizontal-card-list-renderer></ytd-video-renderer>
+    <ytd-horizontal-card-list-renderer id="recs"></ytd-horizontal-card-list-renderer></ytd-search></body></html>`;
+  const { TF, window } = loadTF({ html });
+  TF.injectStyle('t', TF.buildLayoutCss(TF.normalizeSettings({ hideSearchRecs: true })));
+  const display = (id) => window.getComputedStyle(window.document.getElementById(id)).display;
+  assert.notEqual(display('chapters'), 'none');
+  assert.equal(display('recs'), 'none');
 });

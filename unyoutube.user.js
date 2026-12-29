@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         UnYouTube Experience
 // @namespace    https://github.com/lucasvhol/unyoutube-experience
-// @version      0.6.1
+// @version      0.7.0
 // @description  Customizable YouTube layout on top of the native player, with full livestream rewind (DVR) controls.
 // @author       lucasvhol
 // @license      MIT
@@ -42,6 +42,7 @@ TF.DEFAULTS = Object.freeze({
   hideDescription: false,
   hideMerch: false,
   hideFundraiser: false,
+  hideFullscreenGrid: false, // "More videos" grid under the player in fullscreen
   disableAmbientMode: true,
   // Hide: top bar and sidebar
   hideTopBar: false,
@@ -81,12 +82,35 @@ TF.DEFAULTS = Object.freeze({
   disableAutoplay: false,
   relatedSize: 'default', // TF.ENUMS.relatedSize
   classicSubscribe: false,
+  // Playback
+  defaultSpeed: 'default', // TF.ENUMS.defaultSpeed
+  channelSpeedMemory: false,
+  channelSpeeds: '', // one "channelId = speed # name" per line, see TF.parseChannelSpeeds
+  speedButtons: false,
+  defaultQuality: 'default', // TF.ENUMS.defaultQuality
+  // Filters
+  watchedVideos: 'off', // TF.ENUMS.watchedVideos
+  watchedThreshold: 90, // percent watched
+  hideSubsLive: false,
+  hideSubsUpcoming: false,
+  hideSubsPast: false,
+  blockedChannels: '', // one per line: @handle, channel URL or exact name
+  blockedKeywords: '', // one per line: text or /regex/
+  // Shortcuts: KeyboardEvent.code with modifiers, '' = off
+  shortcutMenu: 'Alt+KeyU',
+  shortcutRewind: 'Alt+ArrowLeft',
+  shortcutForward: 'Alt+ArrowRight',
+  shortcutGoLive: 'Alt+End',
+  shortcutSlower: '',
+  shortcutFaster: '',
+  shortcutSpeedReset: '',
   // Live DVR
   liveDvr: true,
   liveSkipSeconds: 10,
   liveLongSkipSeconds: 60,
   liveEdgeMarginSeconds: 3,
   // Settings menu
+  menuLanguage: 'auto', // TF.ENUMS.menuLanguage; auto follows YouTube's language
   panelTheme: 'auto', // TF.ENUMS.panelTheme; auto follows YouTube's dark mode
   mastheadButton: true, // gear button in YouTube's top bar
 });
@@ -99,16 +123,27 @@ TF.ENUMS = Object.freeze({
   createButton: ['default', 'icon', 'hidden'],
   relatedSize: ['default', 'small', 'large'],
   panelTheme: ['auto', 'light', 'dark'],
+  menuLanguage: ['auto', 'en', 'pt'],
+  watchedVideos: ['off', 'dim', 'hide'],
+  defaultSpeed: ['default', '0.5', '0.75', '1', '1.25', '1.5', '1.75', '2', '2.5', '3'],
+  defaultQuality: ['default', 'highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'],
 });
 
 /** Numeric ranges [min, max]; out-of-range values are clamped. */
 TF.RANGES = Object.freeze({
   uiScale: [80, 130],
   videosPerRow: [0, 8],
+  watchedThreshold: [10, 100],
   liveSkipSeconds: [1, 600],
   liveLongSkipSeconds: [1, 3600],
   liveEdgeMarginSeconds: [0, 30],
 });
+
+/** Free-text settings are capped so a bad import can't fill the userscript storage. */
+TF.MAX_TEXT = 50000;
+
+/** "Alt+Shift+KeyU": optional modifiers in this order, then a KeyboardEvent.code. */
+TF.SHORTCUT_RE = /^(Ctrl\+)?(Alt\+)?(Shift\+)?(Meta\+)?[A-Z][A-Za-z0-9]*$/;
 
 TF.STORAGE_KEY = 'unyoutube.settings';
 
@@ -128,41 +163,46 @@ TF.normalizeSettings = function normalizeSettings(raw) {
       out[key] = typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val) ? val.toLowerCase() : def;
     } else if (TF.ENUMS[key]) {
       out[key] = TF.ENUMS[key].includes(val) ? val : def;
+    } else if (key.startsWith('shortcut')) {
+      out[key] = val === '' || (typeof val === 'string' && TF.SHORTCUT_RE.test(val)) ? val : def;
     } else {
-      out[key] = typeof val === typeof def ? val : def;
+      out[key] = typeof val === 'string' ? val.slice(0, TF.MAX_TEXT) : def;
     }
   }
   return out;
 };
 
 TF.storage = {
-  get() {
+  get(key = TF.STORAGE_KEY) {
     try {
-      if (typeof GM_getValue === 'function') return GM_getValue(TF.STORAGE_KEY, null);
+      if (typeof GM_getValue === 'function') return GM_getValue(key, null);
     } catch (_) { /* fall through */ }
-    try { return JSON.parse(localStorage.getItem(TF.STORAGE_KEY)); } catch (_) { return null; }
+    try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; }
   },
-  set(value) {
+  set(value, key = TF.STORAGE_KEY) {
     try {
-      if (typeof GM_setValue === 'function') return GM_setValue(TF.STORAGE_KEY, value);
+      if (typeof GM_setValue === 'function') return GM_setValue(key, value);
     } catch (_) { /* fall through */ }
-    try { localStorage.setItem(TF.STORAGE_KEY, JSON.stringify(value)); } catch (_) { /* quota/private mode */ }
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* quota/private mode */ }
   },
 };
 
 TF.settings = TF.normalizeSettings(TF.storage.get());
 TF.listeners = new Set();
 
-TF.emitSettings = function emitSettings() {
+/** Listeners get (settings, changed), where changed(...keys) tells whether any of those keys has a new value. */
+TF.emitSettings = function emitSettings(prev) {
+  const changed = (...keys) => keys.some((k) => prev[k] !== TF.settings[k]);
   for (const fn of TF.listeners) {
-    try { fn(TF.settings); } catch (e) { console.error('[UnYouTube]', e); }
+    try { fn(TF.settings, changed); } catch (e) { console.error('[UnYouTube]', e); }
   }
 };
 
 TF.saveSettings = function saveSettings(patch) {
-  TF.settings = TF.normalizeSettings({ ...TF.settings, ...patch });
+  const prev = TF.settings;
+  TF.settings = TF.normalizeSettings({ ...prev, ...patch });
   TF.storage.set(TF.settings);
-  TF.emitSettings();
+  TF.emitSettings(prev);
 };
 
 TF.onSettings = (fn) => TF.listeners.add(fn);
@@ -175,8 +215,9 @@ TF.onSettings = (fn) => TF.listeners.add(fn);
 TF.reloadSettings = function reloadSettings(raw = TF.storage.get()) {
   const next = TF.normalizeSettings(raw);
   if (JSON.stringify(next) === JSON.stringify(TF.settings)) return false;
+  const prev = TF.settings;
   TF.settings = next;
-  TF.emitSettings();
+  TF.emitSettings(prev);
   return true;
 };
 
@@ -230,7 +271,8 @@ TF.onNavigate = function onNavigate(fn) {
 TF.injectStyle = function injectStyle(id, css) {
   let style = document.getElementById(id) || TF.pendingStyles.get(id);
   if (!style) style = TF.el('style', { id });
-  style.textContent = css;
+  // Rewriting identical CSS would still make the browser re-parse it and restyle the whole page.
+  if (style.textContent !== css) style.textContent = css;
   if (!style.isConnected) TF.attachStyle(style);
   return style;
 };
@@ -254,6 +296,102 @@ TF.attachStyle = function attachStyle(style) {
   obs.observe(document, { childList: true });
 };
 
+/* i18n.js: menu translations. The English text is the key, so a missing entry simply shows in English. */
+
+TF.PT = Object.freeze({
+  // Chrome of the menu
+  'All settings': 'Todas as configurações', 'Search settings': 'Buscar configurações', Back: 'Voltar', Close: 'Fechar',
+  Categories: 'Categorias', Reset: 'Redefinir', 'No settings match': 'Nenhuma configuração corresponde a', Behavior: 'Comportamento',
+  Off: 'Desligado', Default: 'Padrão', Auto: 'Auto', Delete: 'Excluir', 'UnYouTube settings': 'Configurações do UnYouTube',
+  // Sections and headings
+  Presets: 'Predefinições', Hide: 'Ocultar', Look: 'Aparência', 'Top bar': 'Barra superior', Sidebar: 'Barra lateral',
+  'Watch page': 'Página do vídeo', Playback: 'Reprodução', Filters: 'Filtros', Livestreams: 'Transmissões ao vivo',
+  Shortcuts: 'Atalhos', Menu: 'Menu', Backup: 'Backup', 'Feeds and search': 'Feeds e busca',
+  'Top bar and sidebar': 'Barra superior e lateral', 'Subscriptions feed': 'Feed de inscrições', 'Blocked videos': 'Vídeos bloqueados',
+  // Hide
+  'Home feed': 'Feed da página inicial', 'Home shows an empty page instead of recommendations': 'A página inicial fica vazia, sem recomendações',
+  Shorts: 'Shorts', 'Shelves, sidebar entry and search results': 'Prateleiras, item da barra lateral e resultados de busca',
+  Mixes: 'Mixes', 'Auto-generated "Mix" playlists in feeds and related': 'Playlists "Mix" automáticas nos feeds e relacionados',
+  'Recommendations in search results': 'Recomendações nos resultados de busca',
+  '"People also watched", "For you" and similar rows': '"As pessoas também assistiram", "Para você" e semelhantes',
+  'Related videos': 'Vídeos relacionados', 'Whole right sidebar': 'Toda a coluna direita',
+  'Related videos, playlist and chat': 'Vídeos relacionados, playlist e chat', Comments: 'Comentários', 'Live chat': 'Chat ao vivo',
+  'Playlist panel': 'Painel da playlist', 'End screen and info cards': 'Tela final e cards',
+  'Everything below the player': 'Tudo abaixo do player', 'Title, channel, buttons and description': 'Título, canal, botões e descrição',
+  'Channel and Subscribe row': 'Canal e botão Inscrever-se', 'Like, Share and Save buttons': 'Botões Gostei, Compartilhar e Salvar',
+  Description: 'Descrição', 'Merch, tickets and offers': 'Produtos, ingressos e ofertas', Fundraisers: 'Arrecadações',
+  'More videos in fullscreen': 'Mais vídeos em tela cheia', 'The grid that slides up from the bottom': 'A grade que sobe na parte de baixo',
+  'Ambient mode glow': 'Brilho do modo ambiente', 'Whole top bar': 'Toda a barra superior',
+  'The keyboard shortcut still opens this menu': 'O atalho de teclado ainda abre este menu', 'Notification bell': 'Sino de notificações',
+  Subscriptions: 'Inscrições', 'Sidebar entries and the Subscriptions feed': 'Itens da barra lateral e o feed de inscrições',
+  'Explore / Trending': 'Explorar / Em alta', '"More from YouTube"': '"Mais do YouTube"', 'Logo Doodles': 'Doodles no logotipo',
+  'Always show the normal logo': 'Sempre mostrar o logotipo normal',
+  // Look
+  'Square thumbnails, buttons and chips': 'Miniaturas, botões e chips quadrados', 'Square player corners': 'Cantos do player quadrados',
+  'Square avatars': 'Avatares quadrados', Font: 'Fonte', 'UI scale': 'Escala da interface', 'Videos per row': 'Vídeos por linha',
+  'Home, Subscriptions and channel pages': 'Página inicial, inscrições e canais', 'Progress bar color': 'Cor da barra de progresso',
+  'Classic loading spinner': 'Ícone de carregamento clássico', 'Reduce animations': 'Reduzir animações',
+  'Menus and pages switch instantly; the player is untouched': 'Menus e páginas mudam na hora; o player não é afetado',
+  // Top bar and sidebar
+  'Compact height': 'Altura compacta', 'Shadow under the bar': 'Sombra abaixo da barra', 'Wider search box': 'Caixa de busca mais larga',
+  'Logo opens': 'O logotipo abre', Home: 'Início', History: 'Histórico', 'Watch later': 'Assistir mais tarde',
+  'Opening Home goes to': 'Abrir o Início leva a', 'Create button': 'Botão Criar', Icon: 'Ícone', Hidden: 'Oculto',
+  'Hide voice search': 'Ocultar busca por voz', 'Hide the collapsed icon sidebar': 'Ocultar a barra lateral de ícones',
+  'Auto-expand subscriptions': 'Expandir inscrições automaticamente',
+  // Watch page
+  'Theater mode by default': 'Modo teatro por padrão', 'Turn off autoplay': 'Desligar reprodução automática',
+  'Switches off "Autoplay next video"': 'Desliga a reprodução automática do próximo vídeo', 'Loop videos by default': 'Repetir vídeos por padrão',
+  'Not applied to live streams': 'Não se aplica a transmissões ao vivo', 'Open Shorts in the normal player': 'Abrir Shorts no player normal',
+  'Skip "Continue watching?" pauses': 'Pular as pausas "Continuar assistindo?"', 'Related thumbnails': 'Miniaturas dos relacionados',
+  Small: 'Pequeno', Large: 'Grande', 'Classic red Subscribe button': 'Botão Inscrever-se vermelho clássico', 'Hide Cast button': 'Ocultar botão Transmitir',
+  // Playback
+  'Default speed': 'Velocidade padrão', 'YouTube default': 'Padrão do YouTube', 'Preferred quality': 'Qualidade preferida',
+  'Or the best one below it': 'Ou a melhor abaixo dela', 'Speed buttons in the player': 'Botões de velocidade no player',
+  'Remember speed per channel': 'Lembrar a velocidade por canal',
+  'Saves the speed you pick and reuses it on that channel': 'Salva a velocidade escolhida e a reutiliza nesse canal',
+  'Channel speeds': 'Velocidades por canal', 'Filled in automatically. Delete a line to forget it.': 'Preenchido automaticamente. Apague uma linha para esquecê-la.',
+  Slower: 'Mais devagar', Faster: 'Mais rápido', 'Reset speed': 'Restaurar velocidade',
+  // Filters
+  'Watched videos': 'Vídeos assistidos', 'Not applied to search, history or playlists': 'Não se aplica à busca, ao histórico ou a playlists',
+  Show: 'Mostrar', Dim: 'Escurecer', 'Counts as watched from': 'Conta como assistido a partir de', 'Hide live streams': 'Ocultar transmissões ao vivo',
+  'Hide upcoming videos': 'Ocultar vídeos agendados', 'Hide past streams': 'Ocultar transmissões encerradas', Channels: 'Canais',
+  'One per line: @handle, channel link or exact name': 'Um por linha: @usuário, link do canal ou nome exato', 'Words in the title': 'Palavras no título',
+  'One per line, or a /regular expression/': 'Uma por linha, ou uma /expressão regular/',
+  // Livestreams
+  'Rewind controls': 'Controles de retrocesso', 'Skip and jump-to-live buttons in the player (DVR)': 'Botões para pular e voltar ao vivo no player (DVR)',
+  'Short skip': 'Salto curto', 'Long skip': 'Salto longo', 'Snap to live within': 'Voltar ao vivo a menos de', Rewind: 'Retroceder', Forward: 'Avançar',
+  'Jump to live': 'Ir para o vivo', 'Rewind is disabled for this stream by the streamer': 'O criador desativou o retrocesso nesta transmissão',
+  // Shortcuts and menu
+  'Open this menu': 'Abrir este menu', 'Live: long skip back': 'Ao vivo: salto longo para trás', 'Live: long skip forward': 'Ao vivo: salto longo para a frente',
+  'Live: jump to live': 'Ao vivo: ir para o vivo', 'Press keys...': 'Pressione as teclas...',
+  'Click, then press the keys. Backspace turns it off.': 'Clique e pressione as teclas. Backspace desliga o atalho.',
+  'Menu language': 'Idioma do menu', 'Menu theme': 'Tema do menu', Light: 'Claro', Dark: 'Escuro', 'Gear button in the top bar': 'Botão de engrenagem na barra superior',
+  'The keyboard shortcut always opens this menu': 'O atalho de teclado sempre abre este menu',
+  // Presets and backup
+  'One click sets the look. What you hide, redirects, watch-page defaults and live settings stay as they are.':
+    'Um clique define a aparência. O que você oculta, redirecionamentos, padrões de vídeo e ajustes ao vivo não mudam.',
+  'Modern clean': 'Moderno limpo', 'Today\'s YouTube, minus the clutter.': 'O YouTube de hoje, sem a bagunça.',
+  '2017 Material-ish': 'Estilo Material 2017', 'Flat, square, Roboto, red Subscribe.': 'Plano, quadrado, Roboto, Inscrever-se vermelho.',
+  '2013 Classic-ish': 'Estilo clássico 2013', 'Arial, compact bar, small thumbnails.': 'Arial, barra compacta, miniaturas pequenas.',
+  'My presets': 'Minhas predefinições', 'Saves every setting except your blocked lists and channel speeds.': 'Salva todas as configurações, menos as listas de bloqueio e as velocidades por canal.',
+  'Preset name': 'Nome da predefinição', 'Save current settings': 'Salvar configurações atuais', 'Reset everything': 'Redefinir tudo',
+  'Export and import your settings': 'Exportar e importar suas configurações', 'Export to a file': 'Exportar para um arquivo',
+  'Import from a file': 'Importar de um arquivo', 'Settings imported.': 'Configurações importadas.',
+  'That is not an UnYouTube settings file. Nothing changed.': 'Este não é um arquivo de configurações do UnYouTube. Nada mudou.',
+  'One file holds all your settings, blocked lists, channel speeds and presets. Importing replaces your current settings and adds the presets.':
+    'Um arquivo guarda todas as configurações, listas de bloqueio, velocidades por canal e predefinições. Importar substitui as configurações atuais e adiciona as predefinições.',
+});
+
+/** 'en' or 'pt': the menuLanguage setting, or YouTube's own language when it is 'auto'. */
+TF.menuLang = function menuLang(setting = TF.settings.menuLanguage) {
+  if (setting !== 'auto') return setting;
+  const lang = document.documentElement ? document.documentElement.lang : '';
+  return /^pt/i.test(lang || navigator.language || '') ? 'pt' : 'en';
+};
+
+/** Translate a menu text. */
+TF.t = (text) => (TF.menuLang() === 'pt' && Object.hasOwn(TF.PT, text) ? TF.PT[text] : text);
+
 /* layout.js: builds the layout stylesheet from settings. Pure CSS, applied on top of the current YouTube UI. */
 
 /** Boolean settings -> CSS applied when the setting is true. */
@@ -268,7 +406,7 @@ TF.LAYOUT_RULES = {
     yt-tab-shape[tab-title="Shorts"] { display: none !important; }`,
   hideComments: `ytd-comments#comments { display: none !important; }`,
   hideSearchRecs: `
-    ytd-search ytd-shelf-renderer, ytd-search ytd-horizontal-card-list-renderer,
+    ytd-search ytd-shelf-renderer, ytd-search ytd-horizontal-card-list-renderer:not(ytd-video-renderer *),
     ytd-search ytd-reel-shelf-renderer, ytd-search grid-shelf-view-model { display: none !important; }`,
   hideRelated: `#secondary #related, ytd-watch-next-secondary-results-renderer { display: none !important; }`,
   hideHomeFeed: `
@@ -294,25 +432,33 @@ TF.LAYOUT_RULES = {
     #masthead-container.ytd-app { display: none !important; }
     ytd-app { --ytd-masthead-height: 0px !important; --ytd-toolbar-height: 0px !important; }
     ytd-page-manager#page-manager.ytd-app { margin-top: 0 !important; }`,
+  hideFullscreenGrid: `.ytp-fullscreen-grid, .ytp-fullscreen-grid-expand-button { display: none !important; }`,
   hideNotifications: `ytd-notification-topbar-button-renderer { display: none !important; }`,
   hideSubscriptions: `
     ytd-guide-entry-renderer:has(a[href="/feed/subscriptions"]), ytd-mini-guide-entry-renderer:has(a[href="/feed/subscriptions"]),
     ytd-guide-section-renderer:has(#guide-section-title a[href="/feed/channels"]),
-    ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href="/feed/channels"]),
+    ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href="/feed/channels"]):not(:has(a[href="/"])),
+    ytd-guide-collapsible-section-entry-renderer:has(#header-entry a[href="/feed/subscriptions"]),
     ytd-browse[page-subtype="subscriptions"] #primary { display: none !important; }`,
+  // The sidebar used to have an Explore section; since late 2026 those links sit in one shared section, so hide entries,
+  // and only hide a whole section when it doesn't also hold Home.
   hideExplore: `
-    ytd-guide-section-renderer:has(a[href^="/feed/trending"]), ytd-guide-section-renderer:has(a[href="/feed/explore"]),
-    ytd-guide-section-renderer:has(a[href="/gaming"]), ytd-guide-section-renderer:has(a[href="/feed/storefront"]),
-    ytd-guide-entry-renderer:has(a[href^="/feed/trending"]), ytd-guide-entry-renderer:has(a[href="/feed/explore"]),
-    ytd-mini-guide-entry-renderer:has(a[href^="/feed/trending"]), ytd-mini-guide-entry-renderer:has(a[href="/feed/explore"]) { display: none !important; }`,
+    ytd-guide-section-renderer:has(a[href="/gaming"], a[href="/feed/explore"], a[href^="/feed/trending"]):not(:has(a[href="/"])),
+    :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(
+      a[href^="/feed/trending"], a[href="/feed/explore"], a[href="/gaming"], a[href^="/feed/storefront"], a[href="/feed/charts"],
+      a[href="/podcasts"], a[href="/playables"]),
+    ytd-guide-collapsible-section-entry-renderer:has(a[href="/gaming"]) ytd-guide-entry-renderer:has(a[href^="/channel/"], a[href^="/@"]) { display: none !important; }`,
   hideMoreFromYouTube: `
-    ytd-guide-section-renderer:has(a[href^="https://music.youtube.com"]),
-    ytd-guide-section-renderer:has(a[href^="https://www.youtubekids.com"]) { display: none !important; }`,
+    ytd-guide-section-renderer:has(a[href^="https://music.youtube.com"]):not(:has(a[href="/"])),
+    ytd-guide-entry-renderer:has(
+      a[href^="https://music.youtube.com"], a[href^="https://www.youtubekids.com"], a[href^="https://studio.youtube.com"],
+      a[href^="https://tv.youtube.com"], a[href="/premium"], a[href="/labs"]) { display: none !important; }`,
   hideEndCards: `.ytp-ce-element, .ytp-cards-teaser, .ytp-endscreen-content { display: none !important; }`,
   disableAmbientMode: `#cinematics, #cinematics-container { display: none !important; }`,
   squareCorners: `
     ytd-thumbnail, ytd-thumbnail #thumbnail, yt-image img, .yt-core-image, yt-thumbnail-view-model,
     .yt-spec-button-shape-next, .ytSpecButtonShapeNextHost, tp-yt-paper-dialog, ytd-searchbox #container,
+    .ytChipShapeChip, .shortsLockupViewModelHostThumbnailParentContainerRounded, .ytThumbnailViewModelHost,
     .ytSearchboxComponentInputBox, .ytSearchboxComponentSearchButton, #search-icon-legacy,
     ytd-rich-item-renderer, #chips yt-chip-cloud-chip-renderer, yt-chip-cloud-chip-renderer #chip-container { border-radius: 0 !important; }`,
   squarePlayer: `
@@ -336,6 +482,7 @@ TF.LAYOUT_RULES = {
       animation: unyt-spin .8s linear infinite;
     }
     @keyframes unyt-spin { to { transform: rotate(360deg); } }`,
+  // Keep 0s: with a tiny value such as 0.01ms, inherited properties transition level by level and the page freezes.
   reduceAnimations: `
     ytd-app *:not(#movie_player *), ytd-app *:not(#movie_player *)::before, ytd-app *:not(#movie_player *)::after {
       transition-duration: 0s !important; transition-delay: 0s !important;
@@ -351,10 +498,10 @@ TF.LAYOUT_RULES = {
     ytd-mini-guide-renderer { display: none !important; }
     ytd-app[mini-guide-visible] ytd-page-manager.ytd-app { margin-left: 0 !important; }`,
   classicSubscribe: `
-    #subscribe-button .yt-spec-button-shape-next--filled, yt-subscribe-button-view-model .yt-spec-button-shape-next--filled {
+    :is(#subscribe-button, yt-subscribe-button-view-model) :is(.ytSpecButtonShapeNextFilled, .yt-spec-button-shape-next--filled) {
       background: #cc0000 !important; color: #fff !important; border-radius: 2px !important; text-transform: none;
     }
-    #subscribe-button .yt-spec-button-shape-next--tonal, yt-subscribe-button-view-model .yt-spec-button-shape-next--tonal {
+    :is(#subscribe-button, yt-subscribe-button-view-model) :is(.ytSpecButtonShapeNextTonal, .yt-spec-button-shape-next--tonal) {
       border-radius: 2px !important;
     }`,
 };
@@ -368,13 +515,7 @@ TF.LAYOUT_VALUE_RULES = {
   },
   uiScale: (v) => (v === 100 ? '' : `ytd-app { zoom: ${v / 100}; }`),
   videosPerRow: (v) => (v > 0 ? `
-    ytd-rich-grid-renderer { --ytd-rich-grid-items-per-row: ${v} !important; }
-    ytd-rich-grid-row #contents.ytd-rich-grid-row { display: contents !important; }
-    ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
-      display: grid !important;
-      grid-template-columns: repeat(${v}, minmax(0, 1fr));
-    }
-    ytd-rich-item-renderer[rendered-from-rich-grid] { width: auto !important; margin-inline: 8px !important; }` : ''),
+    ytd-rich-grid-renderer:not([is-shorts-grid]) { --ytd-rich-grid-items-per-row: ${v} !important; }` : ''),
   accentColor: (v) => (v ? `
     .ytp-play-progress, .ytp-swatch-background-color, .ytp-scrubber-button,
     #progress.ytd-thumbnail-overlay-resume-playback-renderer,
@@ -384,9 +525,9 @@ TF.LAYOUT_VALUE_RULES = {
     const sel = 'ytd-masthead #end #buttons > ytd-button-renderer';
     if (v === 'hidden') return `${sel} { display: none !important; }`;
     if (v === 'icon') {
-      return `${sel} .yt-spec-button-shape-next__button-text-content { display: none !important; }
-      ${sel} .yt-spec-button-shape-next { padding: 0 8px !important; }
-      ${sel} .yt-spec-button-shape-next__icon { margin: 0 !important; }`;
+      return `${sel} :is(.ytSpecButtonShapeNextButtonTextContent, .yt-spec-button-shape-next__button-text-content) { display: none !important; }
+      ${sel} :is(.ytSpecButtonShapeNextHost, .yt-spec-button-shape-next) { padding: 0 8px !important; }
+      ${sel} :is(.ytSpecButtonShapeNextIcon, .yt-spec-button-shape-next__icon) { margin: 0 !important; }`;
     }
     return '';
   },
@@ -395,6 +536,7 @@ TF.LAYOUT_VALUE_RULES = {
     const w = v === 'small' ? 120 : 220;
     return `
       #secondary ytd-compact-video-renderer ytd-thumbnail, #secondary ytd-compact-video-renderer #thumbnail { width: ${w}px !important; flex: none !important; }
+      #secondary yt-lockup-view-model .ytLockupViewModelContentImage,
       #secondary yt-lockup-view-model .yt-lockup-view-model-wiz__content-image,
       #secondary yt-lockup-view-model .yt-lockup-view-model__content-image { width: ${w}px !important; flex: none !important; }`;
   },
@@ -405,6 +547,10 @@ TF.buildLayoutCss = function buildLayoutCss(s) {
   const parts = [];
   for (const [key, css] of Object.entries(TF.LAYOUT_RULES)) {
     if (s[key]) parts.push(`/* ${key} */${css}`);
+  }
+  // With both groups of links gone, the sidebar's "More" section would be an empty header.
+  if (s.hideExplore && s.hideMoreFromYouTube) {
+    parts.push('ytd-guide-collapsible-section-entry-renderer:has(a[href^="https://music.youtube.com"]) { display: none !important; }');
   }
   for (const [key, rule] of Object.entries(TF.LAYOUT_VALUE_RULES)) {
     const css = rule(s[key]);
@@ -542,13 +688,14 @@ TF.liveDvr = {
 
   build() {
     const s = TF.settings;
+    const withKey = (text, combo) => (combo ? `${text} (${TF.formatShortcut(combo)})` : text);
     const btn = (label, title, onclick, cls = 'unyt-seek') =>
       TF.el('button', { class: `ytp-button unyt-btn ${cls}`, title, 'aria-label': title, text: label, onclick });
-    this.behind = btn('LIVE', 'Jump to live', () => TF.goLive(), 'unyt-behind');
+    this.behind = btn('LIVE', withKey(TF.t('Jump to live'), s.shortcutGoLive), () => TF.goLive(), 'unyt-behind');
     this.root = TF.el('div', { class: 'unyt-live-controls' }, [
-      btn(`−${s.liveLongSkipSeconds}s`, `Rewind ${s.liveLongSkipSeconds}s (Alt+←)`, () => TF.liveSeekBy(-s.liveLongSkipSeconds)),
-      btn(`−${s.liveSkipSeconds}s`, `Rewind ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(-s.liveSkipSeconds)),
-      btn(`+${s.liveSkipSeconds}s`, `Forward ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(s.liveSkipSeconds)),
+      btn(`−${s.liveLongSkipSeconds}s`, withKey(`${TF.t('Rewind')} ${s.liveLongSkipSeconds}s`, s.shortcutRewind), () => TF.liveSeekBy(-s.liveLongSkipSeconds)),
+      btn(`−${s.liveSkipSeconds}s`, `${TF.t('Rewind')} ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(-s.liveSkipSeconds)),
+      btn(`+${s.liveSkipSeconds}s`, `${TF.t('Forward')} ${s.liveSkipSeconds}s`, () => TF.liveSeekBy(s.liveSkipSeconds)),
       this.behind,
     ]);
     return this.root;
@@ -579,7 +726,7 @@ TF.liveDvr = {
     const label = TF.formatBehindLive(behindSec, TF.settings.liveEdgeMarginSeconds);
     this.behind.textContent = label;
     this.behind.classList.toggle('unyt-at-edge', label === 'LIVE');
-    this.behind.title = dvrOn ? 'Jump to live' : 'Rewind is disabled for this stream by the streamer';
+    if (!dvrOn) this.behind.title = TF.t('Rewind is disabled for this stream by the streamer');
   },
 
   refresh() {
@@ -592,19 +739,6 @@ TF.liveDvr = {
     if (!this.timer) this.timer = setInterval(() => this.tick(), 1000);
   },
 
-  onKey(e) {
-    if (!TF.settings.liveDvr || !e.altKey || e.ctrlKey || e.metaKey || !this.root) return;
-    const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    const s = TF.settings;
-    const map = { ArrowLeft: -s.liveLongSkipSeconds, ArrowRight: s.liveLongSkipSeconds };
-    if (e.key in map) TF.liveSeekBy(map[e.key]);
-    else if (e.key === 'End') TF.goLive();
-    else return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  },
-
   init() {
     TF.injectStyle('unyoutube-live', TF.LIVE_CSS);
     const refresh = () => this.refresh();
@@ -612,8 +746,11 @@ TF.liveDvr = {
     // The player is rebuilt / switches videos without a navigation event (e.g. a scheduled stream going live).
     document.addEventListener('yt-player-updated', refresh);
     document.addEventListener('loadedmetadata', refresh, true);
-    document.addEventListener('keydown', (e) => this.onKey(e), true);
-    TF.onSettings(() => { this.unmount(); refresh(); });
+    TF.onSettings((_s, changed) => {
+      if (!changed('liveDvr', 'liveSkipSeconds', 'liveLongSkipSeconds', 'liveEdgeMarginSeconds', 'shortcutRewind', 'shortcutGoLive', 'menuLanguage')) return;
+      this.unmount();
+      refresh();
+    });
   },
 };
 
@@ -750,15 +887,31 @@ TF.features = {
     TF.features.appliedFor = id;
   },
 
-  /** Expand the Subscriptions list in the opened sidebar ("Show N more"). */
+  /** True once the list was expanded on this page load, so a user who collapses it keeps it collapsed. */
+  subsExpanded: false,
+  subsTimer: 0,
+
+  /** Expand the Subscriptions list in the sidebar ("Show N more"). Returns true when there is nothing left to do. */
   expandSubscriptions() {
-    if (!TF.settings.expandSubscriptions) return;
-    for (const section of document.querySelectorAll('ytd-guide-section-renderer')) {
-      if (!section.querySelector('a[href^="/@"], a[href^="/channel/"]')) continue;
-      const expander = section.querySelector('ytd-guide-collapsible-entry-renderer:not([expanded]) #expander-item');
-      if (expander) expander.click();
-      return;
+    if (!TF.settings.expandSubscriptions || this.subsExpanded) return true;
+    for (const list of document.querySelectorAll('ytd-guide-collapsible-entry-renderer')) {
+      const section = list.closest('ytd-guide-collapsible-section-entry-renderer') || list.closest('ytd-guide-section-renderer');
+      if (!section || !section.querySelector('a[href^="/@"], a[href^="/channel/"]')) continue;
+      const expander = list.querySelector('#expander-item');
+      if (!expander) continue;
+      if (!list.hasAttribute('expanded')) expander.click();
+      this.subsExpanded = true;
+      return true;
     }
+    return false;
+  },
+
+  /** YouTube fills the sidebar some time after navigation, or when it is first opened: retry for 10 seconds. */
+  watchSubscriptions() {
+    clearInterval(this.subsTimer);
+    if (this.expandSubscriptions()) return;
+    let tries = 0;
+    this.subsTimer = setInterval(() => { if (this.expandSubscriptions() || ++tries > 20) clearInterval(this.subsTimer); }, 500);
   },
 
   init() {
@@ -767,11 +920,371 @@ TF.features = {
     document.addEventListener('click', (e) => this.onShortsClick(e), true);
     for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { this.lastInput = Date.now(); }, true);
     setInterval(() => this.idleTick(), 10000);
-    TF.onNavigate(() => { if (this.redirect()) return; this.syncLogoHref(); this.onVideo(); this.expandSubscriptions(); });
+    TF.onNavigate(() => { if (this.redirect()) return; this.syncLogoHref(); this.onVideo(); this.watchSubscriptions(); });
     document.addEventListener('loadedmetadata', () => this.onVideo(), true);
     // The guide is rendered lazily when first opened.
-    document.addEventListener('yt-guide-toggle', () => setTimeout(() => this.expandSubscriptions(), 300));
-    TF.onSettings(() => { this.syncLogoHref(); this.appliedFor = ''; this.autoplayFor = ''; this.onVideo(); this.expandSubscriptions(); });
+    document.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('#guide-button')) this.watchSubscriptions();
+    }, true);
+    TF.onSettings((_s, changed) => {
+      this.syncLogoHref();
+      // Only a change to these options may touch the current video: the user may have left theater mode on purpose.
+      if (changed('theaterByDefault')) this.appliedFor = '';
+      if (changed('disableAutoplay')) this.autoplayFor = '';
+      if (changed('theaterByDefault', 'disableAutoplay', 'loopByDefault')) this.onVideo();
+      if (changed('expandSubscriptions')) { this.subsExpanded = false; this.watchSubscriptions(); }
+    });
+  },
+};
+
+/* shortcuts.js: user-defined keyboard shortcuts. Stored as "Alt+KeyU" (modifiers + KeyboardEvent.code). */
+
+/** The combo a keydown stands for, or '' for a bare modifier press. Pure function (unit-tested). */
+TF.eventCombo = function eventCombo(e) {
+  if (!e.key || /^(Control|Alt|AltGraph|Shift|Meta|Dead|Process|Unidentified)$/.test(e.key) && !e.code) return '';
+  if (/^(Control|Alt|Shift|Meta|OS)(Left|Right)$/.test(e.code)) return '';
+  // Prefer the letter over the physical key, so shortcuts match the printed label on Dvorak/AZERTY layouts.
+  // Alt can turn a letter into a symbol (macOS), in which case only the physical key is left.
+  const code = /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : (e.code || e.key);
+  const combo = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.metaKey ? 'Meta+' : '') + code;
+  return TF.SHORTCUT_RE.test(combo) ? combo : '';
+};
+
+TF.KEY_LABELS = Object.freeze({
+  ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Comma: ',', Period: '.', Slash: '/', Semicolon: ';',
+  Quote: '\'', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`',
+});
+
+/** "Alt+KeyU" -> "Alt+U". Pure function (unit-tested). */
+TF.formatShortcut = function formatShortcut(combo) {
+  if (!combo) return '';
+  const parts = combo.split('+');
+  const code = parts.pop();
+  return [...parts, TF.KEY_LABELS[code] || code.replace(/^(Key|Digit)(?=.$)/, '')].join('+');
+};
+
+TF.shortcuts = {
+  /** True while the settings menu is recording a new combo. */
+  recording: false,
+
+  /** Setting -> action. Actions return false when they don't apply, so the key press reaches YouTube. */
+  ACTIONS: {
+    shortcutMenu: () => TF.panel.toggle(),
+    shortcutRewind: () => TF.liveDvr.root ? TF.liveSeekBy(-TF.settings.liveLongSkipSeconds) : false,
+    shortcutForward: () => TF.liveDvr.root ? TF.liveSeekBy(TF.settings.liveLongSkipSeconds) : false,
+    shortcutGoLive: () => TF.liveDvr.root ? TF.goLive() : false,
+    shortcutSlower: () => TF.playback.nudge(-0.25),
+    shortcutFaster: () => TF.playback.nudge(0.25),
+    shortcutSpeedReset: () => TF.playback.nudge(0),
+  },
+
+  onKey(e) {
+    if (this.recording) return;
+    const combo = TF.eventCombo(e);
+    if (!combo) return;
+    const name = Object.keys(this.ACTIONS).find((k) => TF.settings[k] === combo);
+    if (!name) return;
+    const t = (typeof e.composedPath === 'function' && e.composedPath()[0]) || e.target;
+    const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    // The menu shortcut works from the search box too, unless it is a plain key you may want to type.
+    if (typing && !(name === 'shortcutMenu' && /^(Ctrl|Alt|Meta)\+/.test(combo))) return;
+    if (this.ACTIONS[name]() === false) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  },
+
+  /** Assign a combo; the same combo on another action is cleared so one key never does two things. */
+  assign(key, combo) {
+    const patch = { [key]: combo };
+    if (combo) for (const other of Object.keys(this.ACTIONS)) if (other !== key && TF.settings[other] === combo) patch[other] = '';
+    TF.saveSettings(patch);
+  },
+
+  init() {
+    document.addEventListener('keydown', (e) => this.onKey(e), true);
+  },
+};
+
+/* playback.js: default speed and quality, speed remembered per channel, speed buttons in the player. */
+
+/** YouTube's quality names, best first, with the label people know them by. */
+TF.QUALITIES = Object.freeze([['highres', '4320p'], ['hd2160', '2160p'], ['hd1440', '1440p'], ['hd1080', '1080p'], ['hd720', '720p'],
+  ['large', '480p'], ['medium', '360p'], ['small', '240p'], ['tiny', '144p']]);
+
+/** The best available level that does not exceed the preferred one, else the lowest there is. Pure (unit-tested). */
+TF.pickQuality = function pickQuality(preferred, available) {
+  const order = TF.QUALITIES.map(([id]) => id);
+  const have = order.filter((q) => (available || []).includes(q));
+  return have.find((q) => order.indexOf(q) >= order.indexOf(preferred)) || have[have.length - 1] || '';
+};
+
+/** "UCxxxx = 1.5 # Name" lines -> Map(id -> { rate, name }). Bad lines are skipped. Pure (unit-tested). */
+TF.parseChannelSpeeds = function parseChannelSpeeds(text) {
+  const out = new Map();
+  for (const line of String(text).split('\n')) {
+    const m = line.match(/^\s*(UC[\w-]{22})\s*=\s*(\d+(?:\.\d+)?)\s*(?:#\s*(.*?))?\s*$/);
+    const rate = m && Number(m[2]);
+    if (rate >= 0.25 && rate <= 4) out.set(m[1], { rate, name: m[3] || '' });
+  }
+  return out;
+};
+
+TF.formatChannelSpeeds = (map) => [...map].map(([id, { rate, name }]) => `${id} = ${rate}${name ? ` # ${name}` : ''}`).join('\n');
+
+TF.playback = {
+  /** Video ids already handled, so a change you make by hand sticks for that video. */
+  speedFor: '',
+  qualityFor: '',
+  /** When we last set the speed or a video loaded: rate changes right after that are not the user's. */
+  settledAt: 0,
+  /** A per-channel speed is active; YouTube carries it to the next video, where it must be undone. */
+  carried: false,
+  saveTimer: 0,
+  root: null,
+
+  /** { player, id, live, channel, author } for the video being watched, or null while it is loading or an ad plays. */
+  current() {
+    if (!/^\/watch/.test(location.pathname)) return null;
+    const player = TF.getPlayer();
+    const el = document.getElementById('movie_player');
+    if (!player || !el || el.classList.contains('ad-showing') || typeof player.getVideoData !== 'function') return null;
+    try {
+      const data = player.getVideoData();
+      const id = data && data.video_id;
+      if (!id || id !== new URLSearchParams(location.search).get('v')) return null; // still on the previous video
+      const response = typeof player.getPlayerResponse === 'function' ? player.getPlayerResponse() : null;
+      const details = response && response.videoDetails;
+      return { player, id, live: !!data.isLive, author: data.author || '',
+        channel: details && details.videoId === id ? details.channelId || '' : '' };
+    } catch (_) { return null; } // API changed
+  },
+
+  baseRate() { return TF.settings.defaultSpeed === 'default' ? 1 : Number(TF.settings.defaultSpeed); },
+
+  setRate(player, rate) {
+    if (typeof player.setPlaybackRate !== 'function') return;
+    this.settledAt = Date.now();
+    if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
+  },
+
+  apply() {
+    const s = TF.settings;
+    const cur = this.current();
+    if (!cur) return;
+    if (this.speedFor !== cur.id) {
+      const saved = s.channelSpeedMemory && !cur.live ? TF.parseChannelSpeeds(s.channelSpeeds).get(cur.channel) : null;
+      if (cur.live) { if (this.carried || s.defaultSpeed !== 'default') this.setRate(cur.player, 1); }
+      else if (saved) this.setRate(cur.player, saved.rate);
+      else if (s.defaultSpeed !== 'default' || this.carried) this.setRate(cur.player, this.baseRate());
+      this.carried = !!saved;
+      this.settledAt = Date.now();
+      this.speedFor = cur.id;
+    }
+    if (s.defaultQuality !== 'default' && this.qualityFor !== cur.id && typeof cur.player.setPlaybackQualityRange === 'function') {
+      const q = TF.pickQuality(s.defaultQuality, cur.player.getAvailableQualityLevels());
+      if (q) { // the list is empty until the stream starts; the next event retries
+        cur.player.setPlaybackQualityRange(q, q);
+        this.qualityFor = cur.id;
+      }
+    }
+  },
+
+  /** Remember a speed the user picked. Waits a moment, so holding the mouse for 2x is not saved. */
+  onRateChange() {
+    this.updateLabel();
+    if (!TF.settings.channelSpeedMemory) return;
+    clearTimeout(this.saveTimer);
+    const cur = this.current();
+    if (!cur || cur.live || !cur.channel || this.speedFor !== cur.id) return;
+    if (Date.now() - this.settledAt < 1500 || Date.now() - TF.features.lastInput > 3000) return;
+    this.saveTimer = setTimeout(() => {
+      const now = this.current();
+      if (!now || now.id !== cur.id) return;
+      const map = TF.parseChannelSpeeds(TF.settings.channelSpeeds);
+      const rate = now.player.getPlaybackRate();
+      if (rate === this.baseRate()) map.delete(cur.channel);
+      else map.set(cur.channel, { rate, name: cur.author.replace(/\s+/g, ' ') });
+      this.carried = map.has(cur.channel);
+      TF.saveSettings({ channelSpeeds: TF.formatChannelSpeeds(map) });
+    }, 1500);
+  },
+
+  /** Step the speed by delta; 0 goes back to your default. Returns false when there is no video to change. */
+  nudge(delta) {
+    const cur = this.current();
+    if (!cur || typeof cur.player.setPlaybackRate !== 'function') return false;
+    const max = Math.max(2, ...(cur.player.getAvailablePlaybackRates() || []));
+    const next = delta ? cur.player.getPlaybackRate() + delta : this.baseRate();
+    TF.features.lastInput = Date.now();
+    this.settledAt = 0; // this one is the user's choice
+    cur.player.setPlaybackRate(Math.min(max, Math.max(0.25, next)));
+    return true;
+  },
+
+  updateLabel() {
+    const video = TF.getVideo();
+    if (this.label && video) this.label.textContent = `${+video.playbackRate.toFixed(2)}x`;
+  },
+
+  syncButtons() {
+    const cur = TF.settings.speedButtons ? this.current() : null;
+    if (!cur || cur.live) {
+      // Keep the buttons through ads and loading; drop them when they are off, on a live stream, or off the watch page.
+      if (this.root && (cur || !TF.settings.speedButtons || !/^\/watch/.test(location.pathname))) { this.root.remove(); this.root = null; }
+      return;
+    }
+    if (!this.root || !this.root.isConnected) {
+      const left = document.querySelector('#movie_player .ytp-left-controls');
+      if (!left) return;
+      const btn = (text, title, delta) => TF.el('button', { class: 'ytp-button unyt-btn', title: TF.t(title), 'aria-label': TF.t(title), text,
+        onclick: () => this.nudge(delta) });
+      this.label = btn('1x', 'Reset speed', 0);
+      this.root = TF.el('div', { class: 'unyt-live-controls unyt-speed' }, [btn('−', 'Slower', -0.25), this.label, btn('+', 'Faster', 0.25)]);
+      left.append(this.root);
+    }
+    this.updateLabel();
+  },
+
+  refresh() { this.apply(); this.syncButtons(); },
+
+  init() {
+    const refresh = () => this.refresh();
+    TF.onNavigate(refresh);
+    document.addEventListener('yt-player-updated', refresh);
+    document.addEventListener('loadedmetadata', () => { this.settledAt = Date.now(); refresh(); }, true);
+    document.addEventListener('playing', refresh, true); // quality levels and post-ad state are known by now
+    document.addEventListener('ratechange', () => this.onRateChange(), true);
+    TF.onSettings((_s, changed) => {
+      if (changed('defaultSpeed', 'channelSpeedMemory')) this.speedFor = '';
+      if (changed('defaultQuality')) this.qualityFor = '';
+      if (changed('defaultSpeed', 'channelSpeedMemory', 'defaultQuality', 'speedButtons', 'menuLanguage')) {
+        if (this.root) { this.root.remove(); this.root = null; }
+        refresh();
+      }
+    });
+  },
+};
+
+/* filters.js: hide or dim video cards by what they are (watched, live, channel, title), which CSS alone can't tell. */
+
+/** Outer elements that stand for one video in feeds, search, related and channel pages. */
+TF.CARD_SELECTOR = 'ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, '
+  + 'yt-lockup-view-model, ytm-shorts-lockup-view-model';
+
+/** YouTube marks these only with translated text, so they work in English, Portuguese and Spanish. */
+TF.UPCOMING_RE = /^(upcoming|premieres?|em breve|brevemente|estreia|próximamente|próximo|estreno)\b/i;
+TF.STREAMED_RE = /^(streamed|transmitid[oa]|emitid[oa]|transmisión)\b/i;
+
+/** "@Handle", "https://www.youtube.com/@Handle/videos", "/channel/UC..." or a name -> comparable form. */
+TF.channelKey = function channelKey(text) {
+  let s = String(text).trim();
+  try { s = decodeURIComponent(s); } catch (_) { /* a stray % */ }
+  const m = s.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com)?\/?(?:channel\/(UC[\w-]+)|(@[^/?#\s]+))(?:[/?#].*)?$/i);
+  return (m ? m[1] || m[2] : s).toLowerCase();
+};
+
+/** Text settings -> { channels: Set, keywords: [test] }. Invalid /regex/ lines are ignored. Pure (unit-tested). */
+TF.compileFilters = function compileFilters(s) {
+  const lines = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const keywords = [];
+  for (const line of lines(s.blockedKeywords)) {
+    const re = line.match(/^\/(.+)\/([imsu]*)$/);
+    if (!re) { const low = line.toLowerCase(); keywords.push((t) => t.toLowerCase().includes(low)); continue; }
+    try { const rx = new RegExp(re[1], re[2].includes('i') ? re[2] : `${re[2]}i`); keywords.push((t) => rx.test(t)); } catch (_) { /* skip */ }
+  }
+  return { channels: new Set(lines(s.blockedChannels).map(TF.channelKey)), keywords };
+};
+
+/** Read what the filters need from a card. */
+TF.readCard = function readCard(card) {
+  const text = (sel) => { const n = card.querySelector(sel); return n ? n.textContent.trim() : ''; };
+  const meta = [...card.querySelectorAll('.ytContentMetadataViewModelMetadataText, #metadata-line > span')].map((n) => n.textContent.trim());
+  const badges = [...card.querySelectorAll('badge-shape, ytd-thumbnail-overlay-time-status-renderer')];
+  const channels = [];
+  for (const a of card.querySelectorAll('a[href^="/@"], a[href^="/channel/"]')) channels.push(a.getAttribute('href'), a.textContent);
+  // Related videos show the channel as plain text, first in the metadata.
+  channels.push(text('ytd-channel-name #text'), text('.ytContentMetadataViewModelMetadataText'));
+  const bar = card.querySelector('[class*="ProgressBarHostWatchedProgressBarSegment"], #progress.ytd-thumbnail-overlay-resume-playback-renderer');
+  return {
+    title: text('#video-title, .ytLockupMetadataViewModelTitle, h3'),
+    channels: channels.map(TF.channelKey).filter(Boolean),
+    watched: bar ? parseFloat(bar.style.width) || 0 : 0,
+    live: badges.some((b) => b.classList.contains('ytBadgeShapeThumbnailLive') || b.getAttribute('overlay-style') === 'LIVE'),
+    upcoming: badges.some((b) => b.getAttribute('overlay-style') === 'UPCOMING' || TF.UPCOMING_RE.test(b.textContent.trim())),
+    past: meta.some((t) => TF.STREAMED_RE.test(t)),
+  };
+};
+
+/** 'hide', 'dim' or '' for one card on a given page. Pure function (unit-tested). */
+TF.cardVerdict = function cardVerdict(info, path, s, compiled) {
+  if (/^\/(feed\/(history|you|playlists)|playlist)/.test(path)) return ''; // your own lists stay complete
+  if (compiled.keywords.some((test) => test(info.title))) return 'hide';
+  if (!/^\/(@|channel\/|c\/|user\/)/.test(path) && info.channels.some((c) => compiled.channels.has(c))) return 'hide';
+  if (/^\/feed\/subscriptions/.test(path)
+    && ((s.hideSubsLive && info.live) || (s.hideSubsUpcoming && info.upcoming) || (s.hideSubsPast && info.past))) return 'hide';
+  if (s.watchedVideos !== 'off' && info.watched >= s.watchedThreshold && !/^\/results/.test(path)) return s.watchedVideos;
+  return '';
+};
+
+TF.FILTER_CSS = `
+  [data-unyt-filter="hide"] { display: none !important; }
+  [data-unyt-filter="dim"] { opacity: .35; }
+  [data-unyt-filter="dim"]:is(:hover, :focus-within) { opacity: 1; }
+`;
+
+TF.filters = {
+  observer: null,
+  timer: 0,
+  compiled: null,
+
+  active() {
+    const s = TF.settings;
+    return s.watchedVideos !== 'off' || s.hideSubsLive || s.hideSubsUpcoming || s.hideSubsPast
+      || !!s.blockedChannels.trim() || !!s.blockedKeywords.trim();
+  },
+
+  run() {
+    this.timer = 0;
+    for (const card of document.querySelectorAll(TF.CARD_SELECTOR)) {
+      if (card.parentElement && card.parentElement.closest(TF.CARD_SELECTOR)) continue; // judged with its outer card
+      const verdict = TF.cardVerdict(TF.readCard(card), location.pathname, TF.settings, this.compiled);
+      if ((card.dataset.unytFilter || '') === verdict) continue;
+      if (verdict) card.dataset.unytFilter = verdict; else delete card.dataset.unytFilter;
+    }
+  },
+
+  /** At most one pass per 200 ms, however many nodes YouTube adds. */
+  schedule() { if (!this.timer) this.timer = setTimeout(() => this.run(), 200); },
+
+  /** Watch the page only while a filter is on; otherwise this module costs nothing. */
+  sync() {
+    if (!this.active()) {
+      if (this.observer) this.observer.disconnect();
+      this.observer = null;
+      clearTimeout(this.timer);
+      this.timer = 0;
+      for (const card of document.querySelectorAll('[data-unyt-filter]')) delete card.dataset.unytFilter;
+      return;
+    }
+    TF.injectStyle('unyoutube-filters', TF.FILTER_CSS);
+    this.compiled = TF.compileFilters(TF.settings);
+    if (!this.observer) {
+      this.observer = new MutationObserver((records) => {
+        // The player updates its own nodes constantly; none of them are video cards.
+        if (records.some((r) => !(r.target instanceof Element && r.target.closest('#movie_player, ytd-live-chat-frame')))) this.schedule();
+      });
+      // YouTube reuses card elements for other videos, which shows up as a changed link.
+      this.observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+    }
+    this.schedule();
+  },
+
+  init() {
+    this.sync();
+    TF.onNavigate(() => { if (this.observer) this.schedule(); });
+    TF.onSettings((_s, changed) => {
+      if (changed('watchedVideos', 'watchedThreshold', 'hideSubsLive', 'hideSubsUpcoming', 'hideSubsPast', 'blockedChannels', 'blockedKeywords')) this.sync();
+    });
   },
 };
 
@@ -783,7 +1296,10 @@ TF.PRESET_KEEP = Object.freeze(['hideShorts', 'hideComments', 'hideRelated', 'li
   'panelTheme', 'mastheadButton', 'hideSearchRecs', 'shortsToWatch', 'preventIdle', 'disableAutoplay',
   'hideHomeFeed', 'hideMixes', 'hideSidebar', 'hideLiveChat', 'hidePlaylist', 'hideVideoInfo', 'hideChannelRow',
   'hideActions', 'hideDescription', 'hideMerch', 'hideFundraiser', 'hideTopBar', 'hideNotifications',
-  'hideSubscriptions', 'hideExplore', 'hideMoreFromYouTube']);
+  'hideSubscriptions', 'hideExplore', 'hideMoreFromYouTube', 'hideFullscreenGrid', 'defaultSpeed', 'channelSpeedMemory',
+  'channelSpeeds', 'speedButtons', 'defaultQuality', 'watchedVideos', 'watchedThreshold', 'hideSubsLive', 'hideSubsUpcoming',
+  'hideSubsPast', 'blockedChannels', 'blockedKeywords', 'shortcutMenu', 'shortcutRewind', 'shortcutForward', 'shortcutGoLive',
+  'shortcutSlower', 'shortcutFaster', 'shortcutSpeedReset', 'menuLanguage']);
 
 TF.PRESETS = Object.freeze({
   modern: {
@@ -830,7 +1346,53 @@ TF.presetSettings = function presetSettings(name, current) {
   return TF.normalizeSettings({ ...out, ...preset.settings });
 };
 
-/* settings-panel.js: the settings popover (gear in YouTube's top bar, Alt+U, or the userscript menu).
+/* backup.js: your own saved presets, and export/import of everything as one JSON file. */
+
+TF.PRESETS_KEY = 'unyoutube.presets';
+TF.MAX_USER_PRESETS = 30;
+
+/** Lists that grow over time: loading a saved preset must not roll them back. */
+TF.PRESET_SKIP = Object.freeze(['channelSpeeds', 'blockedChannels', 'blockedKeywords']);
+
+/** Raw stored value -> [{ name, settings }] with unique names. Pure (unit-tested). */
+TF.normalizePresets = function normalizePresets(raw) {
+  const out = new Map();
+  for (const p of Array.isArray(raw) ? raw : []) {
+    const name = p && typeof p.name === 'string' ? p.name.trim().slice(0, 40) : '';
+    if (!name || !p.settings || typeof p.settings !== 'object') continue;
+    const settings = TF.normalizeSettings(p.settings);
+    for (const key of TF.PRESET_SKIP) delete settings[key];
+    out.set(name, { name, settings });
+  }
+  return [...out.values()].slice(0, TF.MAX_USER_PRESETS);
+};
+
+TF.userPresets = {
+  list: () => TF.normalizePresets(TF.storage.get(TF.PRESETS_KEY)),
+  write(list) { TF.storage.set(TF.normalizePresets(list), TF.PRESETS_KEY); },
+  /** Save the current settings under a name, replacing a preset of the same name. */
+  save(name) { this.write([...this.list().filter((p) => p.name !== name.trim()), { name, settings: TF.settings }]); },
+  remove(name) { this.write(this.list().filter((p) => p.name !== name)); },
+  load(name) {
+    const preset = this.list().find((p) => p.name === name);
+    if (preset) TF.saveSettings(preset.settings);
+  },
+  isActive: (p) => Object.keys(p.settings).every((k) => p.settings[k] === TF.settings[k]),
+};
+
+TF.exportData = () => JSON.stringify({ app: 'unyoutube', format: 1, settings: TF.settings, presets: TF.userPresets.list() }, null, 2);
+
+/** Replace settings with an exported file; presets are added to yours. Returns false if the file isn't ours. */
+TF.importData = function importData(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (_) { return false; }
+  if (!data || data.app !== 'unyoutube' || !data.settings || typeof data.settings !== 'object') return false;
+  TF.userPresets.write([...TF.userPresets.list(), ...TF.normalizePresets(data.presets)]);
+  TF.saveSettings({ ...TF.DEFAULTS, ...data.settings });
+  return true;
+};
+
+/* settings-panel.js: the settings popover (gear in YouTube's top bar, a shortcut, or the userscript menu).
  *
  * One compact popover with three levels: quick toggles (Hide options + `quick: true` fields) -> "All settings"
  * category list -> one category's options, with a back button. Search covers every setting from any level.
@@ -858,9 +1420,10 @@ TF.SETTINGS_SCHEMA = [
   { key: 'hideDescription', label: 'Description' },
   { key: 'hideMerch', label: 'Merch, tickets and offers' },
   { key: 'hideFundraiser', label: 'Fundraisers' },
+  { key: 'hideFullscreenGrid', label: 'More videos in fullscreen', desc: 'The grid that slides up from the bottom' },
   { key: 'disableAmbientMode', label: 'Ambient mode glow' },
   { heading: 'Top bar and sidebar' },
-  { key: 'hideTopBar', label: 'Whole top bar', desc: 'Alt+U still opens this menu' },
+  { key: 'hideTopBar', label: 'Whole top bar', desc: 'The keyboard shortcut still opens this menu' },
   { key: 'hideNotifications', label: 'Notification bell' },
   { key: 'hideSubscriptions', label: 'Subscriptions', desc: 'Sidebar entries and the Subscriptions feed' },
   { key: 'hideExplore', label: 'Explore / Trending' },
@@ -872,7 +1435,7 @@ TF.SETTINGS_SCHEMA = [
   { key: 'squareAvatars', label: 'Square avatars' },
   { key: 'siteFont', label: 'Font', type: 'select', options: [['default', 'Default'], ['roboto', 'Roboto'], ['arial', 'Arial']] },
   { key: 'uiScale', label: 'UI scale', type: 'range', step: 5, unit: '%' },
-  { key: 'videosPerRow', label: 'Videos per row on Home', type: 'range', zeroLabel: 'Auto' },
+  { key: 'videosPerRow', label: 'Videos per row', desc: 'Home, Subscriptions and channel pages', type: 'range', zeroLabel: 'Auto' },
   { key: 'accentColor', label: 'Progress bar color', type: 'color' },
   { key: 'classicSpinner', label: 'Classic loading spinner' },
   { key: 'reduceAnimations', label: 'Reduce animations', desc: 'Menus and pages switch instantly; the player is untouched' },
@@ -896,14 +1459,42 @@ TF.SETTINGS_SCHEMA = [
   { key: 'relatedSize', label: 'Related thumbnails', type: 'select', options: [['default', 'Default'], ['small', 'Small'], ['large', 'Large']] },
   { key: 'classicSubscribe', label: 'Classic red Subscribe button' },
   { key: 'hideCastButton', label: 'Hide Cast button' },
+  { section: 'Playback', icon: 'speed' },
+  { key: 'defaultSpeed', label: 'Default speed', desc: 'Not applied to live streams', type: 'dropdown',
+    options: [['default', 'YouTube default'], ...TF.ENUMS.defaultSpeed.slice(1).map((v) => [v, `${v}x`])] },
+  { key: 'defaultQuality', label: 'Preferred quality', desc: 'Or the best one below it', type: 'dropdown',
+    options: [['default', 'YouTube default'], ...TF.QUALITIES] },
+  { key: 'speedButtons', label: 'Speed buttons in the player' },
+  { key: 'channelSpeedMemory', label: 'Remember speed per channel', desc: 'Saves the speed you pick and reuses it on that channel' },
+  { key: 'channelSpeeds', label: 'Channel speeds', desc: 'Filled in automatically. Delete a line to forget it.', type: 'text' },
+  { section: 'Filters', icon: 'filter' },
+  { key: 'watchedVideos', label: 'Watched videos', desc: 'Not applied to search, history or playlists', type: 'select',
+    options: [['off', 'Show'], ['dim', 'Dim'], ['hide', 'Hide']] },
+  { key: 'watchedThreshold', label: 'Counts as watched from', type: 'range', step: 5, unit: '%' },
+  { heading: 'Subscriptions feed' },
+  { key: 'hideSubsLive', label: 'Hide live streams' },
+  { key: 'hideSubsUpcoming', label: 'Hide upcoming videos' },
+  { key: 'hideSubsPast', label: 'Hide past streams' },
+  { heading: 'Blocked videos' },
+  { key: 'blockedChannels', label: 'Channels', desc: 'One per line: @handle, channel link or exact name', type: 'text' },
+  { key: 'blockedKeywords', label: 'Words in the title', desc: 'One per line, or a /regular expression/', type: 'text' },
   { section: 'Livestreams', icon: 'live' },
-  { key: 'liveDvr', label: 'Rewind controls', desc: 'Alt+\u2190 / Alt+\u2192 skip, Alt+End jumps to live' },
+  { key: 'liveDvr', label: 'Rewind controls', desc: 'Skip and jump-to-live buttons in the player (DVR)' },
   { key: 'liveSkipSeconds', label: 'Short skip', type: 'range', unit: 's', max: 60 },
   { key: 'liveLongSkipSeconds', label: 'Long skip', type: 'range', unit: 's', step: 5, min: 5, max: 600 },
   { key: 'liveEdgeMarginSeconds', label: 'Snap to live within', type: 'range', unit: 's' },
+  { section: 'Shortcuts', icon: 'keyboard' },
+  { key: 'shortcutMenu', label: 'Open this menu', type: 'key' },
+  { key: 'shortcutRewind', label: 'Live: long skip back', type: 'key' },
+  { key: 'shortcutForward', label: 'Live: long skip forward', type: 'key' },
+  { key: 'shortcutGoLive', label: 'Live: jump to live', type: 'key' },
+  { key: 'shortcutSlower', label: 'Slower', type: 'key' },
+  { key: 'shortcutFaster', label: 'Faster', type: 'key' },
+  { key: 'shortcutSpeedReset', label: 'Reset speed', type: 'key' },
   { section: 'Menu', icon: 'menu' },
+  { key: 'menuLanguage', label: 'Menu language', type: 'select', options: [['auto', 'Auto'], ['en', 'English'], ['pt', 'Português']] },
   { key: 'panelTheme', label: 'Menu theme', type: 'select', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
-  { key: 'mastheadButton', label: 'Gear button in the top bar', desc: 'Alt+U always opens this menu' },
+  { key: 'mastheadButton', label: 'Gear button in the top bar', desc: 'The keyboard shortcut always opens this menu' },
 ];
 
 /**
@@ -926,6 +1517,10 @@ TF.ICONS = {
     ['path', { d: 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8' }]],
   menu: [['path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }],
     ['circle', { cx: '15', cy: '6', r: '2' }], ['circle', { cx: '9', cy: '12', r: '2' }], ['circle', { cx: '17', cy: '18', r: '2' }]],
+  speed: [['path', { d: 'M4 17a9 9 0 1 1 16 0' }], ['path', { d: 'M12 14l4-5' }], ['circle', { cx: '12', cy: '14', r: '1.2' }]],
+  filter: [['path', { d: 'M4 5h16l-6.2 7.2V19l-3.6-2v-4.8z' }]],
+  keyboard: [['rect', { x: '2', y: '6', width: '20', height: '12', rx: '2' }], ['path', { d: 'M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10' }]],
+  backup: [['path', { d: 'M12 3v11M8 10l4 4 4-4M4 17v3h16v-3' }]],
   close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
   back: [['path', { d: 'M15 5l-7 7 7 7' }]],
   chevron: [['path', { d: 'M9 5l7 7-7 7' }]],
@@ -1064,6 +1659,18 @@ TF.PANEL_CSS = `
   .preset b { display: block; margin-bottom: 2px; }
   .preset span { color: var(--fg2); font-size: 12px; }
   .preset[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .row.stack { flex-direction: column; align-items: stretch; gap: 6px; }
+  textarea, .name { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2);
+    color: var(--fg); font: inherit; }
+  textarea { min-height: 74px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .dd { flex: none; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg3); color: var(--fg); font: inherit; }
+  .key { min-width: 110px; }
+  .key.rec { border-color: var(--accent); color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .actions .name { flex: 1; width: auto; min-width: 120px; }
+  .saved { display: flex; align-items: center; gap: 8px; }
+  .saved .preset { flex: 1; }
+  .status { min-height: 18px; margin: 8px 0 0; color: var(--fg2); }
   footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } h1 { display: none; } }
@@ -1077,6 +1684,10 @@ TF.panel = {
   query: '',
   anchor: null,
   returnFocus: null,
+  /** True while a text field saves itself. */
+  quiet: false,
+  gearParent: null,
+  gearObserver: null,
 
   isOpen() { return !!(this.host && this.host.isConnected); },
 
@@ -1110,9 +1721,17 @@ TF.panel = {
     root.querySelector('.search').focus();
   },
 
+  /** Save a text field that is still being edited; removing it from the page would drop the text. */
+  commitText() {
+    const active = this.root && this.root.activeElement;
+    if (active && active.tagName === 'TEXTAREA') active.blur();
+  },
+
   close() {
     if (!this.isOpen()) return;
+    this.commitText();
     document.removeEventListener('pointerdown', this.onOutside, true);
+    TF.shortcuts.recording = false;
     this.host.remove();
     this.host = null;
     if (this.returnFocus && this.returnFocus.isConnected && typeof this.returnFocus.focus === 'function') this.returnFocus.focus();
@@ -1137,6 +1756,7 @@ TF.panel = {
   },
 
   go(view) {
+    this.commitText();
     this.view = view;
     this.query = '';
     this.render();
@@ -1161,31 +1781,33 @@ TF.panel = {
 
   title() {
     if (this.view === 'quick') return 'UnYouTube';
-    return this.view === 'all' ? 'All settings' : this.view;
+    return TF.t(this.view === 'all' ? 'All settings' : this.view);
   },
 
   render() {
     const header = this.root.querySelector('header');
     const top = this.view === 'quick';
     const search = TF.el('input', {
-      class: 'search', type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', value: this.query,
+      class: 'search', type: 'search', placeholder: TF.t('Search settings'), 'aria-label': TF.t('Search settings'), value: this.query,
       oninput: (e) => this.setQuery(e.target.value),
     });
     header.replaceChildren(...[
       top ? (TF.ICON_URL ? TF.el('img', { class: 'logo', src: TF.ICON_URL, alt: '', width: '22', height: '22', draggable: 'false' }) : null)
-        : TF.el('button', { class: 'icon-btn', title: 'Back (Esc)', 'aria-label': 'Back', 'data-action': 'back', onclick: () => this.back() }, [TF.icon('back', 18)]),
+        : TF.el('button', { class: 'icon-btn', title: `${TF.t('Back')} (Esc)`, 'aria-label': TF.t('Back'), 'data-action': 'back', onclick: () => this.back() }, [TF.icon('back', 18)]),
       TF.el('h1', { id: 'unyt-title', text: this.title() }),
       search,
-      top ? TF.el('button', { class: 'btn', text: 'All settings', 'data-action': 'all-settings', onclick: () => this.go('all') }) : null,
-      TF.el('button', { class: 'icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => this.close() }, [TF.icon('close', 16)]),
+      top ? TF.el('button', { class: 'btn', text: TF.t('All settings'), 'data-action': 'all-settings', onclick: () => this.go('all') }) : null,
+      TF.el('button', { class: 'icon-btn', title: TF.t('Close'), 'aria-label': TF.t('Close'), onclick: () => this.close() }, [TF.icon('close', 16)]),
     ].filter(Boolean));
     this.renderMain();
   },
 
   matches(f, section = '') {
     const q = this.query;
-    const options = (f.options || []).map(([, text]) => text).join(' ');
-    return !q || `${section} ${f.label} ${f.desc || ''} ${options}`.toLowerCase().includes(q);
+    if (!q) return true;
+    const words = [section, f.label, f.desc || '', ...(f.options || []).map(([, text]) => text)];
+    // English always matches too, so names from the README work in any menu language.
+    return `${words.join(' ')} ${words.map(TF.t).join(' ')}`.toLowerCase().includes(q);
   },
 
   renderMain() {
@@ -1197,22 +1819,23 @@ TF.panel = {
         const fields = s.fields.filter((f) => this.matches(f, s.section));
         if (!fields.length) continue;
         found += fields.length;
-        main.append(TF.el('h2', { text: s.section }), TF.el('div', { class: 'list' }, fields.map((f) => this.renderField(f))));
+        main.append(TF.el('h2', { text: TF.t(s.section) }), TF.el('div', { class: 'list' }, fields.map((f) => this.renderField(f))));
       }
-      if (!found) main.append(TF.el('p', { class: 'empty', text: `No settings match \u201C${this.query}\u201D` }));
+      if (!found) main.append(TF.el('p', { class: 'empty', text: `${TF.t('No settings match')} \u201C${this.query}\u201D` }));
       return;
     }
     if (this.view === 'quick') main.append(...this.renderQuick());
     else if (this.view === 'all') main.append(this.renderCategories());
     else if (this.view === 'Presets') main.append(...this.renderPresets());
+    else if (this.view === 'Backup') main.append(...this.renderBackup());
     else main.append(...this.renderSection(this.view));
   },
 
   renderQuick() {
-    return TF.quickGroups().flatMap((g) => [TF.el('h2', { text: g.heading }), TF.el('div', { class: 'grid' }, g.fields.map((f) => {
+    return TF.quickGroups().flatMap((g) => [TF.el('h2', { text: TF.t(g.heading) }), TF.el('div', { class: 'grid' }, g.fields.map((f) => {
       const id = `unyt-${f.key}`;
-      return TF.el('div', { class: f.type === 'select' ? 'row wide' : 'row', 'data-key': f.key, title: f.desc || null }, [
-        TF.el('label', { class: 'label', for: id, text: f.label }),
+      return TF.el('div', { class: f.type === 'select' ? 'row wide' : 'row', 'data-key': f.key, title: f.desc ? TF.t(f.desc) : null }, [
+        TF.el('label', { class: 'label', for: id, text: TF.t(f.label) }),
         this.renderControl(f, id),
       ]);
     }))]);
@@ -1220,13 +1843,14 @@ TF.panel = {
 
   /** Category list: Presets first, then every schema section with a preview of what it holds. */
   renderCategories() {
-    const cats = [{ name: 'Presets', icon: 'presets', hint: Object.values(TF.PRESETS).map((p) => p.label).join(', ') },
-      ...TF.schemaSections().map((s) => ({ name: s.section, icon: s.icon, hint: s.fields.map((f) => f.label).join(', ') }))];
-    return TF.el('nav', { class: 'cats', 'aria-label': 'Categories' }, cats.map((c) => TF.el('button', {
+    const cats = [{ name: 'Presets', icon: 'presets', hint: Object.values(TF.PRESETS).map((p) => TF.t(p.label)).join(', ') },
+      ...TF.schemaSections().map((s) => ({ name: s.section, icon: s.icon, hint: s.fields.map((f) => TF.t(f.label)).join(', ') })),
+      { name: 'Backup', icon: 'backup', hint: TF.t('Export and import your settings') }];
+    return TF.el('nav', { class: 'cats', 'aria-label': TF.t('Categories') }, cats.map((c) => TF.el('button', {
       class: 'cat', 'data-cat': c.name, onclick: () => this.go(c.name),
     }, [
       TF.el('span', { class: 'ico', 'aria-hidden': 'true' }, [TF.icon(c.icon, 18)]),
-      TF.el('span', { class: 'txt' }, [TF.el('b', { text: c.name }), TF.el('span', { text: c.hint })]),
+      TF.el('span', { class: 'txt' }, [TF.el('b', { text: TF.t(c.name) }), TF.el('span', { text: c.hint })]),
       TF.el('span', { class: 'chev', 'aria-hidden': 'true' }, [TF.icon('chevron', 16)]),
     ])));
   },
@@ -1236,11 +1860,11 @@ TF.panel = {
     if (!s) return [];
     const out = [];
     for (const g of s.groups) {
-      if (g.heading) out.push(TF.el('h2', { text: g.heading }));
+      if (g.heading) out.push(TF.el('h2', { text: TF.t(g.heading) }));
       out.push(TF.el('div', { class: 'list' }, g.fields.map((f) => this.renderField(f))));
     }
     out.push(TF.el('footer', {}, [TF.el('button', {
-      class: 'btn', text: `Reset ${s.section.toLowerCase()}`, 'data-action': 'reset-section',
+      class: 'btn', text: `${TF.t('Reset')}: ${TF.t(s.section)}`, 'data-action': 'reset-section',
       onclick: () => TF.saveSettings(Object.fromEntries(s.fields.map((f) => [f.key, TF.DEFAULTS[f.key]]))),
     })]));
     return out;
@@ -1249,34 +1873,95 @@ TF.panel = {
   renderPresets() {
     const active = TF.activePreset(TF.settings);
     return [
-      TF.el('p', { class: 'desc', text: 'One click sets the look. What you hide, redirects, watch-page defaults and live settings stay as they are.' }),
+      TF.el('p', { class: 'desc', text: TF.t('One click sets the look. What you hide, redirects, watch-page defaults and live settings stay as they are.') }),
       TF.el('div', { class: 'presets' }, Object.entries(TF.PRESETS).map(([name, p]) => TF.el('button', {
         class: 'preset', 'aria-pressed': String(name === active), 'data-preset': name,
         onclick: () => TF.saveSettings(TF.presetSettings(name, TF.settings)),
-      }, [TF.el('b', { text: p.label }), TF.el('span', { text: p.desc || '' })]))),
+      }, [TF.el('b', { text: TF.t(p.label) }), TF.el('span', { text: TF.t(p.desc || '') })]))),
+      TF.el('h2', { text: TF.t('My presets') }),
+      TF.el('p', { class: 'desc', text: TF.t('Saves every setting except your blocked lists and channel speeds.') }),
+      ...TF.userPresets.list().map((p) => TF.el('div', { class: 'saved', 'data-user-preset': p.name }, [
+        TF.el('button', { class: 'preset', 'aria-pressed': String(TF.userPresets.isActive(p)), onclick: () => { TF.userPresets.load(p.name); this.renderMain(); } },
+          [TF.el('b', { text: p.name })]),
+        TF.el('button', { class: 'icon-btn', title: TF.t('Delete'), 'aria-label': `${TF.t('Delete')} ${p.name}`,
+          onclick: () => { TF.userPresets.remove(p.name); this.renderMain(); } }, [TF.icon('close', 16)]),
+      ])),
+      this.renderPresetForm(),
       TF.el('footer', {}, [TF.el('button', {
-        class: 'btn', text: 'Reset everything', 'data-action': 'reset-all',
+        class: 'btn', text: TF.t('Reset everything'), 'data-action': 'reset-all',
         onclick: () => TF.saveSettings({ ...TF.DEFAULTS }),
       })]),
     ];
   },
 
+  renderPresetForm() {
+    const name = TF.el('input', { class: 'name', type: 'text', maxlength: '40', placeholder: TF.t('Preset name'), 'aria-label': TF.t('Preset name') });
+    return TF.el('form', { class: 'actions', onsubmit: (e) => {
+      e.preventDefault();
+      if (!name.value.trim()) return;
+      TF.userPresets.save(name.value);
+      this.renderMain();
+    } }, [name, TF.el('button', { class: 'btn', type: 'submit', text: TF.t('Save current settings'), 'data-action': 'save-preset' })]);
+  },
+
+  renderBackup() {
+    const status = TF.el('p', { class: 'status', role: 'status' });
+    const file = TF.el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+      const picked = e.target.files[0];
+      e.target.value = '';
+      if (!picked) return;
+      const ok = picked.size < 5e6 && TF.importData(await picked.text());
+      if (this.isOpen() && this.view === 'Backup') this.root.querySelector('.status').textContent = TF.t(ok ? 'Settings imported.' : 'That is not an UnYouTube settings file. Nothing changed.');
+    } });
+    return [
+      TF.el('p', { class: 'desc', text: TF.t('One file holds all your settings, blocked lists, channel speeds and presets. Importing replaces your current settings and adds the presets.') }),
+      TF.el('div', { class: 'actions' }, [
+        TF.el('button', { class: 'btn', text: TF.t('Export to a file'), 'data-action': 'export', onclick: () => {
+          const url = URL.createObjectURL(new Blob([TF.exportData()], { type: 'application/json' }));
+          TF.el('a', { href: url, download: 'unyoutube-settings.json' }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } }),
+        TF.el('button', { class: 'btn', text: TF.t('Import from a file'), 'data-action': 'import', onclick: () => file.click() }),
+        file,
+      ]),
+      status,
+    ];
+  },
+
   renderField(f) {
     const id = `unyt-${f.key}`;
-    const label = TF.el('label', { class: 'label', for: id }, [f.label, f.desc ? TF.el('span', { class: 'desc', text: f.desc }) : null]);
-    return TF.el('div', { class: 'row', 'data-key': f.key }, [label, this.renderControl(f, id)]);
+    const label = TF.el('label', { class: 'label', for: id }, [TF.t(f.label), f.desc ? TF.el('span', { class: 'desc', text: TF.t(f.desc) }) : null]);
+    return TF.el('div', { class: f.type === 'text' ? 'row stack' : 'row', 'data-key': f.key }, [label, this.renderControl(f, id)]);
   },
 
   renderControl(f, id) {
     const s = TF.settings;
     const save = (v) => TF.saveSettings({ [f.key]: v });
     if (f.type === 'select') {
-      return TF.el('div', { class: 'seg', role: 'radiogroup', 'aria-label': f.label, id },
+      return TF.el('div', { class: 'seg', role: 'radiogroup', 'aria-label': TF.t(f.label), id },
         f.options.map(([value, text]) => TF.el('button', {
-          role: 'radio', 'aria-checked': String(s[f.key] === value), 'data-value': value, text,
+          role: 'radio', 'aria-checked': String(s[f.key] === value), 'data-value': value, text: TF.t(text),
           onclick: () => save(value),
         })));
     }
+    if (f.type === 'dropdown') {
+      const select = TF.el('select', { class: 'dd', id, onchange: (e) => save(e.target.value) },
+        f.options.map(([value, text]) => TF.el('option', { value, text: TF.t(text) })));
+      select.value = s[f.key];
+      return select;
+    }
+    if (f.type === 'text') {
+      const area = TF.el('textarea', { id, rows: '4', spellcheck: 'false', onchange: (e) => {
+        // Saving happens when the field loses focus, often because another control was pressed: re-rendering now would
+        // remove that control before its click arrives.
+        this.quiet = true;
+        save(e.target.value);
+        this.quiet = false;
+      } });
+      area.value = s[f.key];
+      return area;
+    }
+    if (f.type === 'key') return this.renderKey(f, id);
     if (f.type === 'range') {
       const [rmin, rmax] = TF.RANGES[f.key] || [0, 100];
       const min = Math.max(f.min ?? rmin, rmin);
@@ -1292,7 +1977,7 @@ TF.panel = {
     if (f.type === 'color') {
       const on = !!s[f.key];
       const color = TF.el('input', {
-        type: 'color', value: s[f.key] || '#ff0000', disabled: !on, 'aria-label': `${f.label} value`,
+        type: 'color', value: s[f.key] || '#ff0000', disabled: !on, 'aria-label': TF.t(f.label),
         onchange: (e) => save(e.target.value),
       });
       const sw = TF.el('input', {
@@ -1307,13 +1992,38 @@ TF.panel = {
     });
   },
 
+  /** Button that records the next key press. Backspace or Delete turns the shortcut off, Esc cancels. */
+  renderKey(f, id) {
+    const text = () => TF.formatShortcut(TF.settings[f.key]) || TF.t('Off');
+    const stop = () => { TF.shortcuts.recording = false; btn.classList.remove('rec'); btn.textContent = text(); };
+    const btn = TF.el('button', {
+      class: 'btn key', id, text: text(), title: TF.t('Click, then press the keys. Backspace turns it off.'),
+      onclick: () => { TF.shortcuts.recording = true; btn.classList.add('rec'); btn.textContent = TF.t('Press keys...'); },
+      onblur: stop,
+      onkeydown: (e) => {
+        if (!btn.classList.contains('rec')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const plain = !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
+        if (plain && e.key === 'Escape') { stop(); return; }
+        const combo = plain && /^(Backspace|Delete)$/.test(e.key) ? '' : TF.eventCombo(e);
+        if (!combo && !/^(Backspace|Delete)$/.test(e.key)) return; // only a modifier so far
+        TF.shortcuts.recording = false;
+        TF.shortcuts.assign(f.key, combo);
+        stop();
+      },
+    });
+    return btn;
+  },
+
   formatRange(f, v) {
-    if (v === 0 && f.zeroLabel) return f.zeroLabel;
+    if (v === 0 && f.zeroLabel) return TF.t(f.zeroLabel);
     return `${v}${f.unit || ''}`;
   },
 
   /** Re-render after a settings change (here, another tab or a preset), keeping the view, focus and scroll. */
-  refreshValues() {
+  refreshValues(changed) {
+    if (this.quiet) return;
     const root = this.root;
     const main = root.querySelector('main');
     const scroll = main.scrollTop;
@@ -1323,11 +2033,13 @@ TF.panel = {
     const inner = ds.value ? `[data-value="${ds.value}"]` : ds.preset ? `[data-preset="${ds.preset}"]`
       : ds.action ? `[data-action="${ds.action}"]` : null;
     root.querySelector('.panel').dataset.theme = TF.panelThemeFor(TF.settings.panelTheme);
-    this.renderMain();
+    // Don't wipe text being typed when something else saves (another tab, a remembered channel speed).
+    if (active && active.matches('textarea, .name')) return;
+    if (changed && changed('menuLanguage')) this.render(); else this.renderMain();
     main.scrollTop = scroll;
     if (active && active.classList && active.classList.contains('search')) return; // header is not re-rendered
     let target = null;
-    if (row) target = root.querySelector(`main [data-key="${row.dataset.key}"] ${inner || 'input'}`);
+    if (row) target = root.querySelector(`main [data-key="${row.dataset.key}"] ${inner || 'input, main [data-key="' + row.dataset.key + '"] :is(select, textarea, .key)'}`);
     else if (inner) target = root.querySelector(`main ${inner}`);
     if (target) target.focus();
   },
@@ -1339,6 +2051,18 @@ TF.panel = {
     if (existing) return;
     const buttons = document.querySelector('ytd-masthead #end #buttons');
     if (!buttons) return;
+    // The gear goes next to #buttons, not into it: YouTube redraws the inside of #buttons and would drop it.
+    // Should YouTube redraw the outer row as well, put the gear back (with a limit, so we never fight in a loop).
+    const parent = buttons.parentElement;
+    if (this.gearParent !== parent) {
+      this.gearParent = parent;
+      let restores = 0;
+      if (this.gearObserver) this.gearObserver.disconnect();
+      this.gearObserver = new MutationObserver(() => {
+        if (!document.getElementById('unyt-gear') && ++restores <= 10) this.syncMastheadButton();
+      });
+      this.gearObserver.observe(parent, { childList: true });
+    }
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
     for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '24'], ['height', '24'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
@@ -1347,7 +2071,7 @@ TF.panel = {
     path.setAttribute('d', 'M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.4-2.9a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z');
     svg.append(path);
     const btn = TF.el('button', {
-      id: 'unyt-gear', title: 'UnYouTube settings (Alt+U)', 'aria-label': 'UnYouTube settings',
+      id: 'unyt-gear', title: TF.t('UnYouTube settings'), 'aria-label': TF.t('UnYouTube settings'),
       'aria-haspopup': 'dialog',
       style: 'width:40px;height:40px;margin-right:8px;border:0;border-radius:50%;background:transparent;'
         + 'color:var(--yt-spec-text-primary,#0f0f0f);cursor:pointer;display:inline-grid;place-items:center;',
@@ -1355,19 +2079,14 @@ TF.panel = {
       onmouseenter: (e) => { e.currentTarget.style.background = 'var(--yt-spec-badge-chip-background,rgba(0,0,0,.05))'; },
       onmouseleave: (e) => { e.currentTarget.style.background = 'transparent'; },
     }, [svg]);
-    buttons.prepend(btn);
+    parent.insertBefore(btn, buttons);
   },
 
   init() {
     try {
       if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Settings', () => TF.panel.open());
     } catch (_) { /* manager without menu support */ }
-    document.addEventListener('keydown', (e) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || !(e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) return;
-      e.preventDefault();
-      TF.panel.toggle();
-    }, true);
-    TF.onSettings(() => { this.syncMastheadButton(); if (this.isOpen()) this.refreshValues(); });
+    TF.onSettings((_s, changed) => { this.syncMastheadButton(); if (this.isOpen()) this.refreshValues(changed); });
     TF.onNavigate(() => this.syncMastheadButton());
     // On first load the masthead renders after our first navigation hook; retry for a few seconds.
     let tries = 0;
@@ -1390,6 +2109,9 @@ TF.main = function main() {
     () => TF.watchStorage(),
     () => TF.features.init(),
     () => TF.liveDvr.init(),
+    () => TF.playback.init(),
+    () => TF.filters.init(),
+    () => TF.shortcuts.init(),
     () => TF.panel.init(),
   ];
   for (const step of steps) {

@@ -10,6 +10,9 @@ TF.main = function main() {
     () => TF.watchStorage(),
     () => TF.features.init(),
     () => TF.liveDvr.init(),
+    () => TF.playback.init(),
+    () => TF.filters.init(),
+    () => TF.shortcuts.init(),
     () => TF.panel.init(),
   ];
   for (const step of steps) {

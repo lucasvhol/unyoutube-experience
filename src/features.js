@@ -131,15 +131,31 @@ TF.features = {
     TF.features.appliedFor = id;
   },
 
-  /** Expand the Subscriptions list in the opened sidebar ("Show N more"). */
+  /** True once the list was expanded on this page load, so a user who collapses it keeps it collapsed. */
+  subsExpanded: false,
+  subsTimer: 0,
+
+  /** Expand the Subscriptions list in the sidebar ("Show N more"). Returns true when there is nothing left to do. */
   expandSubscriptions() {
-    if (!TF.settings.expandSubscriptions) return;
-    for (const section of document.querySelectorAll('ytd-guide-section-renderer')) {
-      if (!section.querySelector('a[href^="/@"], a[href^="/channel/"]')) continue;
-      const expander = section.querySelector('ytd-guide-collapsible-entry-renderer:not([expanded]) #expander-item');
-      if (expander) expander.click();
-      return;
+    if (!TF.settings.expandSubscriptions || this.subsExpanded) return true;
+    for (const list of document.querySelectorAll('ytd-guide-collapsible-entry-renderer')) {
+      const section = list.closest('ytd-guide-collapsible-section-entry-renderer') || list.closest('ytd-guide-section-renderer');
+      if (!section || !section.querySelector('a[href^="/@"], a[href^="/channel/"]')) continue;
+      const expander = list.querySelector('#expander-item');
+      if (!expander) continue;
+      if (!list.hasAttribute('expanded')) expander.click();
+      this.subsExpanded = true;
+      return true;
     }
+    return false;
+  },
+
+  /** YouTube fills the sidebar some time after navigation, or when it is first opened: retry for 10 seconds. */
+  watchSubscriptions() {
+    clearInterval(this.subsTimer);
+    if (this.expandSubscriptions()) return;
+    let tries = 0;
+    this.subsTimer = setInterval(() => { if (this.expandSubscriptions() || ++tries > 20) clearInterval(this.subsTimer); }, 500);
   },
 
   init() {
@@ -148,10 +164,19 @@ TF.features = {
     document.addEventListener('click', (e) => this.onShortsClick(e), true);
     for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { this.lastInput = Date.now(); }, true);
     setInterval(() => this.idleTick(), 10000);
-    TF.onNavigate(() => { if (this.redirect()) return; this.syncLogoHref(); this.onVideo(); this.expandSubscriptions(); });
+    TF.onNavigate(() => { if (this.redirect()) return; this.syncLogoHref(); this.onVideo(); this.watchSubscriptions(); });
     document.addEventListener('loadedmetadata', () => this.onVideo(), true);
     // The guide is rendered lazily when first opened.
-    document.addEventListener('yt-guide-toggle', () => setTimeout(() => this.expandSubscriptions(), 300));
-    TF.onSettings(() => { this.syncLogoHref(); this.appliedFor = ''; this.autoplayFor = ''; this.onVideo(); this.expandSubscriptions(); });
+    document.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('#guide-button')) this.watchSubscriptions();
+    }, true);
+    TF.onSettings((_s, changed) => {
+      this.syncLogoHref();
+      // Only a change to these options may touch the current video: the user may have left theater mode on purpose.
+      if (changed('theaterByDefault')) this.appliedFor = '';
+      if (changed('disableAutoplay')) this.autoplayFor = '';
+      if (changed('theaterByDefault', 'disableAutoplay', 'loopByDefault')) this.onVideo();
+      if (changed('expandSubscriptions')) { this.subsExpanded = false; this.watchSubscriptions(); }
+    });
   },
 };
